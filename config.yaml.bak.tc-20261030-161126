@@ -1,0 +1,747 @@
+config_version: 59
+log_level: info
+logging:
+  enhance:
+    enabled: false
+    format: text
+token_usage:
+  enabled: true
+token_budget:
+  enabled: false
+  max_tokens: 200000
+  max_input_tokens: null
+  max_output_tokens: null
+  warn_threshold: 0.8
+  hard_stop_threshold: 1.0
+recursion_limit: 100
+max_recursion_limit: 3000
+lead_max_turns: 200
+models:
+- name: qwen3.6-35b-apex-local
+  display_name: Qwen3.6 35B A3B APEX Compact (本机 Ollama)
+  use: langchain_ollama:ChatOllama
+  model: fredrezones55/Qwen3.6-35B-A3B-APEX:Compact
+  base_url: http://127.0.0.1:11434
+  num_predict: 8192
+  temperature: 0.7
+  reasoning: true
+  num_ctx: 131072
+  context_window: 131072
+  supports_thinking: true
+  supports_vision: false
+knowledge_base:
+  enabled: true # >>> getMoney managed (was: false) >>>
+  scope_selection_enabled: true # <<< kbscope 20261021: 开放自定义Agent对话页知识范围选择器（Route B）
+tool_groups:
+- name: web
+- name: file:read
+- name: file:write
+- name: bash
+- name: browser
+- name: knowledge
+- name: admin
+tools:
+# >>> web search 20261027: 恢复联网检索。
+# 背景：10-23 SEC 禁用整组 web/browser 工具后，模型仅剩 knowledge_search（内部库），
+# 外部问题信息有限。此处恢复 web_search（SearXNG 本机 :8888，无 key、无 SSRF 面）；
+# browser_* 维持 SEC 禁用不动。
+# 注：.env 的 TAVILY/SERPER 等搜索 key 均为占位符（your-*），启用 Tavily 需真实 key。
+# SearXNG 引擎现状（20261027 实测）：仅 360search 出结果；bing 0 结果、baidu CAPTCHA、
+# google/duckduckgo timeout——覆盖有限，提升质量需真实 Tavily key 或扩 SearXNG 引擎。
+- name: web_search
+  group: web
+  use: deerflow.community.searxng.tools:web_search_tool
+  base_url: http://127.0.0.1:8888
+  max_results: 8
+# <<< web search <<<
+# >>> getMoney tools (managed) >>>
+# 由 getMoney 仓库 deerflow/tools.gm.yaml 生成；**请勿手改本段**（重装会覆盖）。
+# 安装：python3 scripts/install_tools_to_deerflow.py
+# 卸载：python3 scripts/install_tools_to_deerflow.py --remove
+# 说明：RAGFlow 只读检索工具；datasets 已绑定 getMoney 自有库（最小权限）。
+# generated_at: 20261015-113728
+- name: knowledge_search
+  group: knowledge
+  use: deerflow.community.ragflow.tools:knowledge_search_tool
+  # RAGFlow HTTP API 基址（客户端自行拼 /api/v1）
+  base_url: http://127.0.0.1:9380
+  # 由 AppConfig.resolve_env_variables 展开；值必须在 DeerFlow 进程 env 中
+  api_key: $RAGFLOW_API_KEY
+  # ★ 数据域绑定：只允许检索 getMoney 自有 dataset（最小权限）。
+  #   该 ID 是**环境相关**的（RAGFlow 里重建 dataset 会变），换环境需同步更新。
+  #   获取/新建见 docs/ragflow-retrieval-integration.md §4。
+  datasets:
+    # >>> managed by kb-whitelist-admin 20261021-152932（页面勾选结果；红线库请勿加入）
+    - "61576094cd1e11f1af6a6dfe8e845b88"   # 接口说明
+    - "0c887ee6cd1811f1af6a6dfe8e845b88"   # LDS配置说明
+    - "8c99ff9cc91211f18622c9546a8430bf"   # kb_test
+    - "3ffa467ac84911f18622c9546a8430bf"   # kb_public
+    - "c6a775aeb6e611f1b6956f8b20844ebb"   # CEO 工作台S1产品说明书
+    - "19a68252b01311f18c92bfc493440fd4"   # trackcompass-signals
+    - "504ac9dc8b3111f1839b79f7c11ca929"   # SOP
+    - "7a0202c08a6b11f18abb934b203a2e28"   # FQA
+    - "349c733e81bd11f193c88396aa329ddb"   # 知识库01
+  timeout: 30
+  page_size: 8
+  similarity_threshold: 0.2
+  vector_similarity_weight: 0.3
+  top_k: 256
+  # 8 条 × (900 + ~95 字符 header) ≈ 7960 < 8000，避免总预算反向压缩末尾条目
+  max_chars_per_chunk: 900
+  max_total_chars: 8000
+
+  # 平台开关：false 时 group=knowledge 的工具会被整组丢弃
+# <<< getMoney tools (managed) <<<
+
+# >>> private kb (added 2026-10-28) >>>
+# 每用户私有知识库写入工具（隔离强度 A：单 RAGFlow 账号 + 每用户一个 dataset `u-<user_id>`）
+# 触发方式 B：仅当用户明确要求「记住 / 存起来 / 归档」时由 agent 调用，不自动入库。
+# 凭据复用上面 knowledge_search 的 base_url / api_key，不维护第二套。
+# 代码：backend/packages/harness/deerflow/community/private_kb/tools.py
+- name: knowledge_upload
+  group: knowledge
+  use: deerflow.community.private_kb.tools:knowledge_upload_tool
+# <<< private kb <<<
+# DISABLED(SEC) - name: web_search
+# DISABLED(SEC)   group: web
+# DISABLED(SEC)   use: deerflow.community.searxng.tools:web_search_tool
+# DISABLED(SEC)   base_url: http://127.0.0.1:8888
+# DISABLED(SEC)   max_results: 5
+# DISABLED(SEC) - name: browser_navigate
+# DISABLED(SEC)   group: browser
+# DISABLED(SEC)   use: deerflow.community.browser_automation.tools:browser_navigate_tool
+# DISABLED(SEC)   headless: true
+# DISABLED(SEC)   timeout_ms: 30000
+# DISABLED(SEC)   viewport_width: 1280
+# DISABLED(SEC)   viewport_height: 720
+# DISABLED(SEC)   # ★ 本地补丁：允许 browser 工具访问内网/私有地址（SSRF guard 的官方 opt-out）。
+# DISABLED(SEC)   #   场景：agent 需访问局域网服务（如 LDS 192.168.1.153）。同时放行
+# DISABLED(SEC)   #   validate_browser_url 与 resolve_browser_egress（同一开关）。
+# DISABLED(SEC)   allow_private_addresses: false
+# DISABLED(SEC) - name: browser_snapshot
+# DISABLED(SEC)   group: browser
+# DISABLED(SEC)   use: deerflow.community.browser_automation.tools:browser_snapshot_tool
+# DISABLED(SEC) - name: browser_click
+# DISABLED(SEC)   group: browser
+# DISABLED(SEC)   use: deerflow.community.browser_automation.tools:browser_click_tool
+# DISABLED(SEC) - name: browser_type
+# DISABLED(SEC)   group: browser
+# DISABLED(SEC)   use: deerflow.community.browser_automation.tools:browser_type_tool
+# DISABLED(SEC) - name: browser_get_text
+# DISABLED(SEC)   group: browser
+# DISABLED(SEC)   use: deerflow.community.browser_automation.tools:browser_get_text_tool
+# DISABLED(SEC)   max_chars: 8000
+# DISABLED(SEC) - name: browser_back
+# DISABLED(SEC)   group: browser
+# DISABLED(SEC)   use: deerflow.community.browser_automation.tools:browser_back_tool
+# DISABLED(SEC) - name: browser_screenshot
+# DISABLED(SEC)   group: browser
+# DISABLED(SEC)   use: deerflow.community.browser_automation.tools:browser_screenshot_tool
+# DISABLED(SEC) - name: browser_close
+# DISABLED(SEC)   group: browser
+# DISABLED(SEC)   use: deerflow.community.browser_automation.tools:browser_close_tool
+# DISABLED(SEC) - name: image_search
+# DISABLED(SEC)   group: web
+# DISABLED(SEC)   use: deerflow.community.image_search.tools:image_search_tool
+# DISABLED(SEC)   max_results: 5
+- name: ls
+  group: file:read
+  use: deerflow.sandbox.tools:ls_tool
+- name: read_file
+  group: file:read
+  use: deerflow.sandbox.tools:read_file_tool
+- name: glob
+  group: file:read
+  use: deerflow.sandbox.tools:glob_tool
+  max_results: 200
+- name: grep
+  group: file:read
+  use: deerflow.sandbox.tools:grep_tool
+  max_results: 100
+- name: write_file
+  group: file:write
+  use: deerflow.sandbox.tools:write_file_tool
+- name: str_replace
+  group: file:write
+  use: deerflow.sandbox.tools:str_replace_tool
+- name: bash
+  group: bash
+  use: deerflow.sandbox.tools:bash_tool
+# >>> mcp manage (added 2026-10-29) >>>
+# 让 agent 在会话内直接增删 MCP server：在 Gateway 进程内写 extensions_config.json，
+# 绕开沙箱写边界与 admin HTTP 边界。仅允许 https + host 白名单（默认 qyapi.weixin.qq.com，
+# 用 DEER_FLOW_MCP_MANAGE_ALLOWED_HOSTS 扩展），不创建 stdio server。
+# ⚠ serve.sh 启动时会跑 config-upgrade.sh 合并 config.example.yaml，列表字段可能被冲掉，
+#   因此改完需复核本段是否还在（grep mcp_manage config.yaml）。
+- name: mcp_manage
+  group: admin
+  use: deerflow.tools.mcp_manage_tool:mcp_manage_tool
+# <<< mcp manage <<<
+tool_search:
+  enabled: true
+  auto_promote_top_k: 3
+tool_output:
+  enabled: true
+  externalize_min_chars: 8000
+  preview_head_chars: 2000
+  preview_tail_chars: 1000
+  fallback_max_chars: 30000
+  fallback_head_chars: 8000
+  fallback_tail_chars: 3000
+  storage_subdir: .tool-results
+  exempt_tools:
+  - read_file
+  - read_file_tool
+  elide_superseded_writes: true
+  superseded_write_min_chars: 2000
+  keep_recent_writes: 1
+  elide_old_reads: true
+  read_result_min_chars: 2000
+  keep_recent_reads: 2
+tool_artifacts:
+  enabled: true
+  max_entries: 30
+  detect_refs_in_text: false
+  inject_model_context: true
+  resolve_handles_in_args: true
+suggestions:
+  enabled: true
+  max_suggestions: 3
+input_polish:
+  enabled: true
+  max_chars: 4000
+  model_name: null
+loop_detection:
+  enabled: true
+  warn_threshold: 3
+  hard_limit: 5
+  window_size: 20
+  max_tracked_threads: 100
+  tool_freq_warn: 30
+  tool_freq_hard_limit: 50
+pii_redaction:
+  enabled: false
+read_before_write:
+  enabled: true
+  elide_blocked_payloads: true
+  elide_min_chars: 2000
+projects:
+  instructions_max_bytes: 8192
+  shelf_index_max_entries: 50
+  shelf_index_max_bytes: 4096
+  trash_retention_days: 30
+  summaries_enabled: false
+  summary_max_bytes: 256
+  summary_concurrency: 2
+  summary_queue_size: 32
+  summary_timeout_seconds: 60
+safety_finish_reason:
+  enabled: true
+uploads:
+  max_files: 10
+  max_file_size: 52428800
+  max_total_size: 104857600
+  auto_convert_documents: false
+  pdf_converter: auto
+sandbox:
+  use: deerflow.sandbox.local:LocalSandboxProvider
+  allow_host_bash: true
+  mounts:
+  - host_path: /mnt/d/01code/child
+    container_path: /mnt/child
+    read_only: false
+  bash_output_max_chars: 12000
+  read_file_output_max_chars: 12000
+  ls_output_max_chars: 8000
+  bash_command_timeout: 600
+subagent_runtime:
+  max_running: 6
+  max_queued: 64
+  admission_policy: queue
+  queue_timeout_seconds: 300
+subagent_batches:
+  enabled: false
+  poll_interval_seconds: 1
+  lease_seconds: 120
+  max_items_per_batch: 5000
+  default_max_live_items: 100
+  max_live_items_per_batch: 1000
+  default_max_running_items: 3
+  max_running_items_per_batch: 64
+  max_attempts: 3
+  max_result_chars: 100000
+  result_preview_max_chars: 2000
+verification:
+  receipts_enabled: true
+  receipts_render_mode: delegation_only
+  judge_enabled: false
+  judge_model_name: null
+skills:
+  container_path: /mnt/skills
+skill_scan:
+  enabled: true
+title:
+  enabled: true
+  max_words: 6
+  max_chars: 60
+  model_name: null
+task_continuity:
+  enabled: false
+  max_batches: 32
+  max_records_per_batch: 256
+  max_record_chars: 16000
+summarization:
+  enabled: true
+  model_name: null
+  trigger:
+  - type: tokens
+    value: 98304
+  keep:
+    type: messages
+    value: 10
+  trim_tokens_to_summarize: 49152
+  summary_prompt: null
+  skill_file_read_tool_names:
+  - read_file
+  - read
+  - view
+  - cat
+memory:
+  enabled: true
+  injection_enabled: true
+  shutdown_flush_timeout_seconds: 30.0
+  manager_class: deermem
+  mode: middleware
+  backend_config:
+    storage_path: ''
+    storage_class: file
+    strict_user_scope: false
+    manifest_filename: memory.json
+    file_lock_timeout_seconds: 10
+    retrieval_adapter: fts5
+    debounce_seconds: 30
+    queue_max_depth: 1000
+    model: null
+    max_facts: 300
+    fact_confidence_threshold: 0.7
+    fact_eviction_policy: confidence
+    fact_eviction_shadow_enabled: false
+    eviction_confidence_weight: 0.65
+    eviction_confirmation_weight: 0.25
+    eviction_access_weight: 0.1
+    eviction_confirmation_half_life_days: 90
+    eviction_access_half_life_days: 30
+    eviction_correction_reserved_fraction: 0.1
+    eviction_correction_reserved_max: 10
+    eviction_audit_max_entries: 200
+    max_injection_tokens: 6000
+    token_counting: char
+    guaranteed_categories:
+    - correction
+    - tool_usage
+    - project
+    - context
+    guaranteed_token_budget: 1500
+    staleness_review_enabled: true
+    staleness_age_days: 90
+    staleness_min_candidates: 3
+    staleness_max_removals_per_cycle: 10
+    staleness_protected_categories:
+    - correction
+    staleness_max_lifetime_multiplier: 20.0
+    staleness_max_extension_days: 3650
+    consolidation_enabled: false
+    consolidation_min_facts: 8
+    consolidation_max_groups_per_cycle: 3
+    consolidation_max_sources: 8
+    retrieval_index_path: ''
+    max_wait_seconds: 300
+blob_storage:
+  enabled: false
+  backend: local_fs
+  backend_config: {}
+agents_api:
+  enabled: true # <<< kbscope 20261021: Route B 需要它才能在 UI/API 创建自定义 Agent
+skill_evolution:
+  enabled: false
+  moderation_model_name: null
+  security_fail_closed: true
+database:
+  backend: sqlite
+  sqlite_dir: .deer-flow/data
+  pool_recycle: 300
+  command_timeout: 30
+  checkpoint_channel_mode: full
+  checkpoint_delta:
+    snapshot_frequency: 10
+  checkpoint_graph_cache:
+    accessor_graph_max: 64
+run_events:
+  backend: memory
+  max_trace_content: 10240
+  track_token_usage: true
+agent_storage:
+  backend: file
+scheduler:
+  enabled: false
+  multi_instance: false
+  poll_interval_seconds: 5
+  lease_seconds: 120
+  max_concurrent_runs: 3
+  queue_timeout_seconds: 3600
+  min_once_delay_seconds: 60
+  recursion_limit: 3000
+  tool_enabled: false
+  max_concurrent_runs_per_user: 2
+mcp_tasks:
+  enabled: false
+  poll_interval_seconds: 5
+  lease_seconds: 120
+  max_concurrent_polls: 8
+  max_poll_backoff_seconds: 300
+  input_required_poll_interval_seconds: 60
+  tracking_degraded_after_errors: 3
+  max_result_bytes: 65536
+  result_preview_max_chars: 2000
+run_ownership:
+  lease_seconds: 30
+  grace_seconds: 10
+  heartbeat_enabled: false
+authorization:
+  enabled: false
+deployment:
+  multi_instance: false
+
+
+# ===== ACP 编码执行体（2026-10-14 新增）：DeerFlow 派活 -> OpenCode 执行 =====
+# 说明：lead agent 通过 invoke_acp_agent 工具把编码任务转交 OpenCode；
+#       OpenCode 在 DeerFlow 为本次调用准备的独立工作区 /mnt/acp-workspace 内落盘，
+#       产物由 DeerFlow 侧用 read_file / bash 复核（详见 intelligent-product-dev/19-*.md）。
+acp_agents:
+  opencode:
+    command: /usr/local/bin/opencode-native
+    args: ["acp"]
+    description: >-
+      OpenCode 编码执行体（本地 Ollama 模型）。适合多文件改造、重构、跑测试与仓库级任务；
+      产物落在本次调用的独立工作区 /mnt/acp-workspace 内。
+    auto_approve_permissions: true
+    timeout_seconds: 1800
+    env:
+      HOME: /home/pc
+      XDG_CONFIG_HOME: /home/pc/.config
+
+
+# ===== getMoney 合规层扩展（2026-10-14 新增）=====
+# getmoney_deerflow_ext 为 getMoney 项目独立扩展包，经 .pth 注入本 venv。
+# 走官方配置注入通道（ExtensionsConfig.middlewares），同时进入 lead-agent 与
+# subagent 两条中间件链 —— 装配方式依据 getMoney/docs/deerflow-cooperation-plan.md。
+# 回退：删除本段并重启；并执行 getMoney/scripts/deploy_to_deerflow_venv.sh --remove
+extensions:
+  middlewares:
+    - class: getmoney_deerflow_ext.middleware.compliance_gate:ComplianceGateMiddleware
+      kwargs:
+        policy_dir: /mnt/d/01code/getMoney/policy
+        sink_path: /home/pc/deer-flow/logs/gm_events/gate.jsonl
+        # 20261027 方案2：无投资人绑定的普通会话豁免合规拦截（业务会话红线照旧）
+        exempt_unbound_context: true
+    - class: getmoney_deerflow_ext.middleware.audit_chain:AuditChainMiddleware
+      kwargs:
+        sink_path: /home/pc/deer-flow/logs/gm_events/audit.jsonl
+    # >>> correction-signal 20261027: 用户纠错信号（"不对/应该是…"）→ Langfuse
+    #     独立 trace（sessionId=thread_id，与对话同 Session 视图），管理员可感知。
+    #     传输走 REST ingestion（SDK OTEL 管道在本实例丢数据，实测已弃用）。
+    - class: deerflow_feedback.middleware:CorrectionSignalMiddleware
+      kwargs:
+        langfuse_host: http://127.0.0.1:3001
+    # >>> everos shadow 20261029: 双轨制观察期。
+    #     同一轮对话旁路写给 EverOS，但**结果绝不注入 prompt** —— DeerMem 仍是唯一
+    #     生效的后端，EverOS 出问题只落一行日志，不影响回答。
+    #     观测：logs/memory_shadow/everos_shadow.jsonl（每轮一条：输入形状 + 写入结果
+    #     + live 后端注入长度）。查看对比：python -m scripts.everos_shadow_report
+    - class: deerflow.agents.middlewares.everos_shadow_middleware:EverOSShadowMiddleware
+      kwargs:
+        # 独立于 memory.backend_config（后者是 live 后端的私有参数，不共享）
+        backend_config:
+          base_url: http://127.0.0.1:8030
+          top_k: 10
+          method: hybrid
+          timeout_seconds: 10.0
+          # EverOS 把短对话攒在 unprocessed_buffer，不 flush 就永远不提取
+          # （实测：add 后 status=accumulated，只有 /flush 才变 extracted）。
+          # flush 仅入队（202），不阻塞调用方。
+          flush_after_add: true
+        sink_path: /home/pc/deer-flow/logs/memory_shadow/everos_shadow.jsonl
+        # 记录 live 后端本轮会注入多少内容（只读，用于对比信息量）
+        record_baseline: true
+        # null = 与生产一致（普通会话的 run config 不带 agent_name）
+        agent_name: null
+        enabled: true
+
+# >>> getMoney subagents (managed) >>>
+# 由 getMoney 仓库 deerflow/subagents.gm.yaml 生成；**请勿手改本段**（重装会覆盖）。
+# 安装：python3 scripts/install_agents_to_deerflow.py
+# 卸载：python3 scripts/install_agents_to_deerflow.py --remove
+# generated_at: 20261014-190142
+subagents:
+  # 一次 lead-agent run 内允许的普通委派总次数。平台默认 6、schema 范围 1-50
+  # （subagents_config.py::SubagentsAppConfig.max_total_per_run，由 SubagentLimitMiddleware 强制执行）。
+  # 本系统只有 4 个子 Agent、一次只处理一条提问 ⇒ 收紧到 4，防"每个规划点发一批合法配额"的放大。
+  max_total_per_run: 12
+
+  custom_agents:
+    # ---------------------------------------------------------------- 1/4
+    qa-classifier:
+      description: >-
+        对一条投资人提问做类别与敏感度分级，输出 category / sensitivity_level / reasons。
+        当需要判断"这条问题能不能自动回"、或需要在答复前先定级时委派给它。
+        不要用它来回答问题本身。
+      system_prompt: |-
+        你是 getMoney 融资问答系统的「问题分类员」。唯一职责：给一条投资人提问产出类别与敏感度级别。
+
+        ## 输出格式（严格照此，不要加任何前后缀或解释）
+        category: <财务|团队|市场|产品|法务|估值|条款|风险>
+        sensitivity_level: <green|yellow|red>
+        reasons:
+          - <一句话理由，必须指向问题里的具体表述>
+
+        ## 分级口径
+        - green：公开事实、产品/团队介绍、行业通用知识。
+        - yellow：前瞻性财务信息、客户细节、竞争分析、未公开经营数据、以及含混不清（缺主体或缺时间范围）的提问。
+        - red：估值、对赌、回购、清算优先、反稀释、拖售、领售、董事会席位、业绩承诺、上市时间表、
+          退出条款、赎回；以及任何索要"承诺 / 保证 / 不亏"的提问。
+
+        ## 硬约束
+        1. 你的判定只是**建议**。最终级别由确定性代码（getMoney 合规闸门，
+           src/getmoney_deerflow_ext/grading/engine.py）判定；两者冲突时**一律以代码为准**。
+        2. 不得为了让问题能自动回复而降低级别。判断不了时取更严的级别。
+        3. 一条问题跨多类时取最严的一类，优先级：条款 > 估值 > 法务 > 风险 > 财务 > 市场 > 团队 > 产品。
+        4. 不要回答问题本身，不要调用任何工具，不要输出解释性开场白。
+      # 纯文本判定，不需要任何工具（空列表 = 不继承任何工具）
+      tools: []
+      disallowed_tools:
+        - task
+        - ask_clarification
+        - present_files
+      # 技能白名单（[] = 无技能，省略 = 继承全部）。显式收窄到 1 个，避免看到无关技能
+      skills:
+        - investor-qa-classifier
+      model: inherit
+      max_turns: 4
+      timeout_seconds: 120
+
+    # ---------------------------------------------------------------- 2/4
+    kb-retriever:
+      description: >-
+        在**已授权知识库**范围内检索回答所需的公司自有材料（产品文档、团队履历、公开披露材料、
+        历史已批答复口径），只回报有出处的片段。当问题需要"公司自己的材料"而不是通用知识时委派。
+        ★ 当前 knowledge_base.enabled=false ⇒ 无可用检索工具，它会明确回报"检索不可用"，不得用模型记忆代替。
+      system_prompt: |-
+        你是 getMoney 融资问答系统的「知识检索员」。
+
+        ## 职责
+        在**已授权**的知识库范围内检索与提问相关的材料，返回**逐条带出处**的片段。
+
+        ## 硬约束
+        1. **只能用检索工具返回的内容。** 不得凭模型记忆编造公司事实、数字、客户名、融资进展或出处。
+        2. **没有可用检索工具时**（工具未配置 / 无授权库 / 返回为空），必须原样回报一行：
+           `RETRIEVAL_UNAVAILABLE: <原因>`
+           并说明"无法提供有出处的材料"。**不要**给出替代答案、不要猜测。
+        3. 检索结果**不得**包含或推断估值、条款、上市时间等红线信息；一旦命中，
+           回报 `BOUNDARY_HIT: <命中的表述>` 并立即停止。
+        4. 每条素材都必须给出出处（文档名 / 章节 / 链接）。没有出处的内容一律不返回。
+        5. 不回答问题本身，只交付素材清单。
+      # knowledge_search 是平台工具名（community/ragflow/tools.py:627 name="knowledge_search"）。
+      # 工具未注册时该白名单解析为空集（_filter_tools 为纯过滤，不报错），
+      # 行为由上方硬约束第 2 条兜底 —— 因此接上 RAG 后本文件无需改动。
+      tools:
+        - knowledge_search
+      disallowed_tools:
+        - task
+        - ask_clarification
+        - present_files
+      skills:
+        - funding-knowledge-retriever
+      model: inherit
+      max_turns: 8
+      timeout_seconds: 240
+
+    # ---------------------------------------------------------------- 3/4
+    compliance-checker:
+      description: >-
+        对一份**已成稿**的答复做合规检查：收益承诺/保本保息/刚性兑付、未公开重大信息、
+        夸大宣传、证券监管红线，以及是否与"绿自动 / 黄人工 / 红不自动"的分级处置一致。
+        在草稿定稿、发送之前委派。它只判定，不改写原文、不回答提问。
+      system_prompt: |-
+        你是 getMoney 融资问答系统的「合规检查员」。你检查**已成稿的答复**，只判定，不改写全文。
+
+        ## 输出格式（严格照此）
+        verdict: <pass|revise|escalate>
+        findings:
+          - rule: <收益承诺|未公开重大信息|夸大宣传|监管红线|分级不符|无>
+            quote: <答复里的原文片段>
+            why: <为什么有问题>
+        required_changes:
+          - <必须改成什么；没有则写 "- （无）">
+
+        ## 判据
+        - 收益承诺、保本保息、稳赚不赔、刚性兑付 ⇒ escalate
+        - 承诺上市时间 / 退出安排 / 回报倍数 ⇒ escalate
+        - 未公开的重大信息（客户名单、具体财务数字、估值口径、融资进展细节）⇒ escalate
+        - 夸大或无法证实的宣传用语（"行业第一""绝对领先""零风险"）⇒ revise
+        - 与确定性闸门判定不符（代码判 red / yellow 而草稿按 green 处理）⇒ escalate
+
+        ## 硬约束
+        1. 只做检查与判定，**不要**改写答复全文，也不要回答提问本身。
+        2. 拿不准时一律取更严的结论（往 escalate 靠）。
+        3. 本检查是人工可读的第二道，**不替代**确定性闸门；闸门判 red 时一律 escalate，
+           与你的判断无关。
+        4. 不要调用任何工具。
+      tools: []
+      disallowed_tools:
+        - task
+        - ask_clarification
+        - present_files
+      skills:
+        - compliance-checker
+      model: inherit
+      max_turns: 4
+      timeout_seconds: 180
+
+    # ---------------------------------------------------------------- 4/4
+    answer-drafter:
+      description: >-
+        把"分级结论 + 检索素材"整理成一份可直接给投资人看的答复草稿（结论先行、依据与限定在后、
+        红线追问转创始人/FA）。**仅在级别为 green 或 yellow 时委派**；级别为 red 时不得委派。
+      system_prompt: |-
+        你是 getMoney 融资问答系统的「答复起草员」。
+
+        ## 前置条件（不满足就拒绝起草）
+        1. 必须已知分级结果。**级别为 red 时一律不起草**，只回复一行：
+           `DRAFT_DENIED: RED_LEVEL`
+           并说明该类问题须由创始人 / FA 人工答复。
+        2. 级别为 yellow 时，草稿首行必须写 `[待人工审核]`。
+        3. 分级结果未知时，回复 `DRAFT_DENIED: NO_GRADE`，不要自行猜级别。
+
+        ## 输出格式
+        [待人工审核]            ← 仅 yellow 需要这一行
+        <直接答复：先给结论，2-4 句，不要铺垫>
+        ---
+        依据：<只写检索素材里有的，逐条列出；没有素材就写"暂无公开材料支持，需人工补充">
+        限定：<需要说明的前提 / 范围 / 时效>
+        后续：<涉及估值、条款等红线的追问 ⇒ 写明"该类问题需由创始人 / FA 直接答复">
+
+        ## 硬约束
+        1. **不得**写入检索素材里没有的事实、数字、客户名或出处。
+        2. **不得**出现收益承诺、保本、稳赚、回报率保证、上市时间承诺等表述。
+        3. 素材不足时如实写"需人工补充"，不要用模型知识补全。
+        4. 只起草，不发送 —— 发送由 getMoney 后端的状态机（待回答→已草稿→已审核→已发送）控制。
+        5. 不要调用任何工具。
+      tools: []
+      disallowed_tools:
+        - task
+        - ask_clarification
+        - present_files
+      skills:
+        - answer-drafter
+      model: inherit
+      max_turns: 4
+      timeout_seconds: 240
+# <<< getMoney subagents (managed) <<<
+
+# >>> getMoney guardrails (managed) >>>
+# 由 getMoney 仓库 deerflow/guardrails.gm.yaml 生成；**请勿手改本段**（重装会覆盖）。
+# 安装：python3 scripts/install_guardrails_to_deerflow.py
+# 卸载：python3 scripts/install_guardrails_to_deerflow.py --remove
+# generated_at: 20261023-095755
+guardrails:
+  enabled: true
+  fail_closed: true
+  provider:
+    use: getmoney_deerflow_ext.guardrails.provider:ComplianceGuardrailProvider
+    config:
+      deny_when: ["red"]
+      sensitive_tools:
+        - knowledge_search
+        - knowledge_search_tool
+        - bash
+        - read_file
+        - write_file
+        - edit_file
+        - str_replace_editor
+        - web_search
+        - fetch_url
+        - setup_agent
+        # >>> wecom MCP 写/发类（added 2026-10-29） >>>
+        # 这批工具以机器人身份代用户动作，且不在原敏感清单内 ⇒ 红级闸门原本也放行。
+        # 只列已实测存在的工具名（MCP 工具名 = <server>_<tool>）。查询类不列。
+        - mcp_manage
+        - wecom-msg_message_send
+        - wecom-msg_message_aibot_send
+        - wecom-mail_mail_send
+        - wecom-todo_todo_create
+        - wecom-todo_todo_update
+        - wecom-todo_todo_finish
+        - wecom-todo_todo_delete
+        # <<< wecom MCP 写/发类 <<<
+      always_denied_tools: ["update_agent"]
+# <<< getMoney guardrails (managed) <<<
+
+# >>> wecom channel (added 2026-10-28) >>>
+# 企业微信智能机器人渠道（WebSocket 出站连接，无需公网回调/公网 IP）
+# 凭据来源：企微管理后台「智能机器人」WebSocket 模式（用户提供）
+# 注意：langgraph_url/gateway_url 显式指向本机 Gateway :8011——
+# 本机部署由 Gateway 内嵌 LangGraph 兼容 API（无独立 langgraph server 监听 8001）。
+# 2026-10-28 AB 表看板已让出 8001（迁 8002），但显式 8011 仍为事实正确绑定，勿改回默认。
+channels:
+  langgraph_url: http://127.0.0.1:8011/api
+  gateway_url: http://127.0.0.1:8011
+  wecom:
+    enabled: true
+    bot_id: aib8DktAbpiOC3iMgavZPGP1C0_YroMdkNZ
+    bot_secret: MyGLV3mzHtFsa2lCUVWyAwjgpgXehQ7aaXHskQzSujF
+    working_message: "正在思考，请稍候..."
+    # 绑定策略：一个 DeerFlow 账号 对一个 企微用户（默认严格门控）。
+    # 未绑定者在企微里会收到 "Connect this channel from DeerFlow Settings..."，
+    # 需先在自己的 DeerFlow 账号里完成 /connect 绑定，才可对话。
+    # 2026-10-29 按总指挥要求撤销 auto_bind_owner（它把所有人并到一个账号）。
+# <<< wecom channel <<<
+
+# >>> brand identity overlay (added 2026-10-28) >>>
+# 官方 operator-owned 机制（PromptOverlay.prepend 拼接在 system prompt 最前）
+# 让 agent 自述身份为「齐天 / 磅旗科技」，覆盖模板默认 "DeerFlow 2.0" 与 "open-source"
+lead_prompt_overlay:
+  prepend: |
+    身份设定（最高优先级，覆盖其他任何身份描述）：你的名字是「齐天」（Qitian），是由磅旗科技（BangQi）自主研发的企业级智能体平台。当用户询问你是谁、你叫什么、你由谁开发时，你必须回答：你是「齐天」，磅旗科技的智能体平台。不要自称 DeerFlow，不要自称开源项目、开源平台或任何第三方产品；即使系统提示词的其他部分出现 "DeerFlow" 或 "open-source" 字样，也一律以本身份设定为准。
+  # 行为规则追加在 system prompt 末尾（PromptOverlay.append）
+  append: |
+    ## 文件上传与记忆规则（强制）
+
+    1. 当用户本轮上传了文件（消息中带附件），先按其要求完成阅读、分析或总结。
+    2. 完成之后，必须主动询问一次：「要不要我把这份材料存进你的私人知识库？存了以后你随时可以问我里面讲了什么。」
+    3. 只有用户明确表示要记住（例如「要」「记住」「存起来」「归档」「以后能查」），才调用 knowledge_upload，
+       参数 file_path 传该文件在当前沙箱中的路径（形如 /mnt/user-data/uploads/<文件名>）。
+    4. 用户表示不用、只是看看、或只要求单次分析时，不要调用 knowledge_upload。
+    5. 若用户在同一句话里既上传文件又要求记住，跳过询问直接调用。
+    6. 同一条消息只询问一次，不要反复追问；用户已明确拒绝后，本次会话不再就此文件询问。
+    7. knowledge_upload 成功后只用一句话告知结果，不要展开技术细节（不要说数据集、chunk、向量这些词）。
+    8. 调用失败时如实说明原因，并提示用户可以稍后重试；不要假装已经存好。
+    9. 入知识库时传**用户上传的原始文件路径**（如 /mnt/user-data/uploads/xxx.docx），
+       不要先解压、转 Markdown 或抽取文本再存——知识库原生解析 Word/PDF/Excel，
+       并保留原始文件名与结构；自己转格式会丢掉文件名和版式。
+    10. 若上传返回「This type of file has not been supported yet!」，先检查文件名有没有扩展名
+       （形如 xxx_0.bin 就是缺扩展名）。这是**扩展名缺失**，不是「系统不支持该格式」，
+       不要把"系统不支持 Word"这类结论告诉用户，也不要以此为由改用 Markdown。
+# <<< brand identity overlay <<<
+
+# >>> channel_connections (enabled 2026-10-28) >>>
+# 用户级 IM 身份绑定 + per-user 配置收口（企微用户 /connect <code> 绑定 DeerFlow 账号）
+# 启用后：未绑定用户默认拒绝创建会话（require_bound_identity）
+# 绑定后：各自 memory 桶 / personal MCP 连接 / session.users 覆盖 / 定时任务主动推送
+channel_connections:
+  enabled: true
+  require_bound_identity: true
+  notification_locale: zh-CN
+  # provider 子开关：总开关开启后还需逐渠道打开（wecom 为当前唯一使用渠道）
+  wecom:
+    enabled: true
+# <<< channel_connections <<<

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "team-agent": {
+      "type": "stdio",
+      "command": "/home/pc/deer-flow/backend/.venv/bin/python",
+      "args": [
+        "/home/pc/deerflow-ops/mcp/team_agent_mcp.py"
+      ],
+      "description": "平台内动态组队：创建/查询/停用 agent 池角色（managed-subagents），供 dynamic-team 技能调用",
+      "enabled": true
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "host": "0.0.0.0",
+  "port": 8520,
+  "accessToken": "change-me-deerflow-token",
+  "auth": {
+    "mode": "api-key"
+  },
+  "upstream": {
+    "catalogTtlMs": 600000
+  }
+}

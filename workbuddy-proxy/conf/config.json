@@ -1,0 +1,113 @@
+{
+  "host": "127.0.0.1",
+  "port": 8520,
+  "accessToken": "wb-DF-2026-11-token-8f3a41c9d2",
+  "auth": {
+    "mode": "api-key",
+    "apiKey": "ck_g6m5xuix8tfk.21aSGZzIkHuEAEYCsGXkCs8Hith0Dc6a-FE7HqgDbMA"
+  },
+  "upstream": {
+    "catalogTtlMs": 600000,
+    "responseTimeoutMs": 120000,
+    "streamIdleTimeoutMs": 300000,
+    "rewrite": {
+      "enabled": true,
+      "identity": "You are CodeBuddy, an AI coding assistant.",
+      "brands": [
+        "DeepSeek Harness"
+      ],
+      "replacements": []
+    }
+  },
+  "models": {
+    "enabled": [
+      "deepseek-v4.1-flash",
+      "glm-5.3-flash",
+      "glm-5.3-flashx",
+      "hy4flash",
+      "hy4flash-free",
+      "mimo-v2.6-pro",
+      "minimax-m3.1-flash"
+    ],
+    "whitelist": [],
+    "hide": [],
+    "overrides": {
+      "hy4flash-free": {
+        "thinking": {
+          "levels": [
+            "medium",
+            "high"
+          ],
+          "default": "high",
+          "required": true
+        }
+      },
+      "hy4flash": {
+        "thinking": {
+          "levels": [
+            "medium",
+            "high"
+          ],
+          "default": "high",
+          "required": true
+        }
+      },
+      "deepseek-v4.1-flash": {
+        "thinking": {
+          "levels": [
+            "medium",
+            "high"
+          ],
+          "default": "high",
+          "required": true
+        }
+      },
+      "glm-5.3-flash": {
+        "thinking": {
+          "levels": [
+            "medium",
+            "high"
+          ],
+          "default": "high",
+          "required": true
+        }
+      },
+      "glm-5.3-flashx": {
+        "thinking": {
+          "levels": [
+            "medium",
+            "high"
+          ],
+          "default": "high",
+          "required": true
+        }
+      },
+      "minimax-m3.1-flash": {
+        "thinking": {
+          "levels": [
+            "medium",
+            "high"
+          ],
+          "default": "high",
+          "required": true
+        }
+      }
+    },
+    "add": [],
+    "defaultThinking": {
+      "levels": [
+        "minimal",
+        "low",
+        "medium",
+        "high"
+      ],
+      "default": "high",
+      "required": true
+    }
+  },
+  "keys": {
+    "fallback": "default",
+    "default": null,
+    "byUser": {}
+  }
+}

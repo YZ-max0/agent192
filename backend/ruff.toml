@@ -1,0 +1,20 @@
+line-length = 240
+target-version = "py312"
+
+# 本地集成目录（非上游代码）：LDS 用户/用户组管理 MCP 服务端。
+# 它由 extensions_config.json 以子进程方式拉起，不属于产品源码，
+# 也不跟随上游；排除后 `make lint`（ruff check . + format --check .）
+# 保持全绿，且不必为了 quote-style=double 去改写 6 个在跑文件的引号。
+# 见 backend/docs/local-patches.json 的 lds-tools-lint-exclude 条目。
+extend-exclude = ["lds_tools"]
+
+[lint]
+select = ["E", "F", "I", "UP"]
+ignore = []
+
+[lint.isort]
+known-first-party = ["deerflow", "app"]
+
+[format]
+quote-style = "double"
+indent-style = "space"

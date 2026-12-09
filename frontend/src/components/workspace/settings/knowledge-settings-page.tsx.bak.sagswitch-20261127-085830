@@ -1,0 +1,191 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2Icon } from "lucide-react";
+
+import { listAgents, updateAgent } from "@/core/agents";
+import type { Agent } from "@/core/agents/types";
+import { useCapabilityInstallations } from "@/core/capabilities/hooks";
+import type { KnowledgeScopeSnapshot } from "@/core/knowledge";
+import { listSag2Libraries } from "@/core/knowledge/sag2-api";
+
+/**
+ * 知识来源设置：按 agent 控制 RAG（RAGFlow）与 SAG（本地语料）两个开关。
+ *
+ * 为什么是 agent 级：`knowledge_scope` 与 `mcp_plugins` 只存在于 agent 配置，
+ * 运行时（RunCreateRequest）不接受按对话覆盖。所以这里的开关落到 agent 上，
+ * 该 agent 新建的对话全部沿用。
+ *
+ * SAG 开关的口径：`mcp_plugins === null` 表示"全部 MCP 插件"（含 sag2），
+ * 因此关闭时必须把 null 展开成显式 id 列表再剔除 sag2，否则关不掉。
+ * 注意 mcp_plugins 存的是 installation_id，不是 server name。
+ */
+export function KnowledgeSettingsPage() {
+  const queryClient = useQueryClient();
+  const agentsQuery = useQuery({ queryKey: ["agents"], queryFn: listAgents });
+  const librariesQuery = useQuery({
+    queryKey: ["sag2", "libraries"],
+    queryFn: listSag2Libraries,
+  });
+  const pluginsQuery = useCapabilityInstallations("mcp");
+
+  const pluginItems = pluginsQuery.data?.items ?? [];
+  const sag2Id =
+    pluginItems.find((item) => item.name === "sag2" && item.installed)?.id ?? null;
+  const allPluginIds = pluginItems
+    .filter((item) => item.installed)
+    .map((item) => item.id);
+
+  const mutation = useMutation({
+    mutationFn: ({ name, patch }: { name: string; patch: Record<string, unknown> }) =>
+      updateAgent(name, patch as never),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["agents"] });
+    },
+  });
+
+  const ragEnabled = (agent: Agent) =>
+    (agent.knowledge_scope?.mode ?? "all") !== "disabled";
+
+  const sagEnabled = (agent: Agent) => {
+    if (agent.mcp_plugins === null || agent.mcp_plugins === undefined) return true;
+    return sag2Id !== null && agent.mcp_plugins.includes(sag2Id);
+  };
+
+  const toggleRag = (agent: Agent, next: boolean) => {
+    const scope: KnowledgeScopeSnapshot = { version: 1, mode: next ? "all" : "disabled" };
+    mutation.mutate({ name: agent.name, patch: { knowledge_scope: scope } });
+  };
+
+  const toggleSag = (agent: Agent, next: boolean) => {
+    if (sag2Id === null) return;
+    const base = agent.mcp_plugins ?? allPluginIds;
+    const plugins = next
+      ? Array.from(new Set([...base, sag2Id]))
+      : base.filter((id) => id !== sag2Id);
+    mutation.mutate({ name: agent.name, patch: { mcp_plugins: plugins } });
+  };
+
+  const libraries = librariesQuery.data?.libraries ?? [];
+  const librariesError = librariesQuery.data?.error;
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h2 className="text-lg font-semibold">知识库</h2>
+        <p className="text-muted-foreground text-sm">
+          两套检索来源相互独立：<strong>RAG</strong> 走 RAGFlow 的远端知识库，
+          <strong>SAG</strong> 走本机语料库的多跳检索。开关按 agent 保存，该 agent
+          新建的对话沿用，无需每次手动设置。
+        </p>
+      </div>
+
+      <div className="rounded-lg border">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40 text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 text-left font-medium">Agent</th>
+              <th className="px-3 py-2 text-left font-medium">RAG（RAGFlow）</th>
+              <th className="px-3 py-2 text-left font-medium">SAG（本地语料）</th>
+            </tr>
+          </thead>
+          <tbody>
+            {agentsQuery.isLoading && (
+              <tr>
+                <td className="text-muted-foreground px-3 py-4" colSpan={3}>
+                  <Loader2Icon className="mr-2 inline size-4 animate-spin" />
+                  正在加载…
+                </td>
+              </tr>
+            )}
+            {agentsQuery.isError && (
+              <tr>
+                <td className="text-destructive px-3 py-4" colSpan={3}>
+                  加载 agent 列表失败
+                </td>
+              </tr>
+            )}
+            {(agentsQuery.data ?? []).map((agent) => (
+              <tr className="border-t" key={agent.name}>
+                <td className="px-3 py-2">
+                  <div className="font-medium">{agent.display_name || agent.name}</div>
+                  <div className="text-muted-foreground text-xs">{agent.name}</div>
+                </td>
+                <td className="px-3 py-2">
+                  <label className="flex items-center gap-2">
+                    <input
+                      checked={ragEnabled(agent)}
+                      disabled={mutation.isPending}
+                      type="checkbox"
+                      onChange={(event) => toggleRag(agent, event.currentTarget.checked)}
+                    />
+                    <span className="text-muted-foreground text-xs">
+                      {ragEnabled(agent) ? "开启" : "关闭"}
+                    </span>
+                  </label>
+                </td>
+                <td className="px-3 py-2">
+                  <label className="flex items-center gap-2">
+                    <input
+                      checked={sagEnabled(agent)}
+                      disabled={mutation.isPending || sag2Id === null}
+                      type="checkbox"
+                      onChange={(event) => toggleSag(agent, event.currentTarget.checked)}
+                    />
+                    <span className="text-muted-foreground text-xs">
+                      {sag2Id === null
+                        ? "sag2 插件未安装"
+                        : sagEnabled(agent)
+                          ? "开启"
+                          : "关闭"}
+                    </span>
+                  </label>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium">SAG 话题库（语料子目录）</h3>
+        {librariesQuery.isLoading && (
+          <p className="text-muted-foreground text-sm">
+            <Loader2Icon className="mr-2 inline size-4 animate-spin" />
+            正在读取…
+          </p>
+        )}
+        {librariesError && (
+          <p className="text-destructive text-sm">语料库不可用：{librariesError}</p>
+        )}
+        {!librariesQuery.isLoading && !librariesError && libraries.length === 0 && (
+          <p className="text-muted-foreground text-sm">
+            语料库暂无内容。在对话里上传文档并选择「存入知识库」后，这里会出现对应的库。
+          </p>
+        )}
+        {libraries.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {libraries.map((library) => (
+              <li className="flex items-center gap-2" key={library.name}>
+                <span className="font-mono">{library.name}</span>
+                <span className="text-muted-foreground text-xs">
+                  {library.files} 个文件
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {librariesQuery.data?.corpus && (
+          <p className="text-muted-foreground text-xs">
+            语料目录：{librariesQuery.data.corpus}
+          </p>
+        )}
+      </div>
+
+      <p className="text-muted-foreground text-xs">
+        提示：RAG 的具体数据集范围仍在「对话 → 知识库」按钮里选择；SAG 的库名由语料目录
+        的子目录决定，新增子目录即新增一个库。
+      </p>
+    </div>
+  );
+}

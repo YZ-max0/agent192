@@ -1,0 +1,33 @@
+{
+  "name": "齐天 · 个人助手",
+  "short_name": "齐天助手",
+  "description": "个人助手客户端：今日总览、日程管理、事务记录，并与智能体平台打通。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05070c",
+  "theme_color": "#05070c",
+  "orientation": "any",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "总览", "url": "./?v=overview" },
+    { "name": "日程", "url": "./?v=agenda" },
+    { "name": "事务", "url": "./?v=matters" },
+    { "name": "AI 助手", "url": "./?v=ai" },
+    { "name": "情报", "url": "./?v=intel" }
+  ]
+}

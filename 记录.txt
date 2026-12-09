@@ -1,0 +1,64 @@
+我先并行侦查：确认代码位置、209 的 SSH 通道方式，以及工具闸门相关代码。
+WSL 里有 sshpass 和 `pc209` 配置（2222, pc/123）。先确认 `allow_host_bash` 出现次数，避免误改。
+两边都只有 1643 一处 `allow_host_bash: false`（1332 是注释）。现在写补丁脚本处理 209，同时并行查阅安全相关代码。
+开始处理 209（备份 → 精确替换 → 回读），并行搜索代码中的命令安全校验机制。
+209 的 config.yaml 已改为 `true`（备份 `config.yaml.bak.20260930-164010-allowhostbash`）。现在重启服务使配置生效，同时深入查阅 guardrails 护栏代码。
+209 已重启（active，16:40:18）。现在读护栏实现与配置段。
+护栏是**可选开关**，默认未启用。继续读 bash 工具本体与 authorization 配置，并验证 209 生效情况。
+发现本地 bash 有关键校验函数。读它，并验证 209 是否生效。
+路径校验函数写得很明确：它是"尽力而为的守卫"，**明确声明不是安全沙箱边界**。现在验证 209 —— 用最直接的方式在后端进程里调 `get_available_tools()` 数工具。
+`.venv` 在 209 上。写一个直接调 `get_available_tools()` 的验证脚本 —— 这是"配置是否真的生效"的最硬证据。
+配置已生效（`allow_host_bash = True`）。函数参数名是 `app_config`，修正后重跑。
+端到端数据闭环了：**暴露 21 个工具，`bash` 在列**（此前 20）。现在验证界面可用性，并补齐沙箱隔离能力的代码事实。
+发现 `authorization:` 在 3204 行是**未注释的真实配置**，需要看清内容。
+`authorization: enabled: false`。证据链齐了。现在落盘记忆。
+## 一、209 已处理完毕 ✅
+
+选择 **A 方案**（`allow_host_bash: true`）已在 209 落地，全程证据链：
+
+| 步骤 | 实测结果 |
+|---|---|
+| 备份 | `config.yaml.bak.20260930-164010-allowhostbash` |
+| 改法 | 精确替换 `allow_host_bash: false` → `true`。脚本内**先断言全文仅 1 处**（1332 行是注释，防止误伤） |
+| 回读 | 1643 行 = `allow_host_bash: true` ✅ |
+| 重启 | `systemctl restart deer-flow` → **active**（16:40:18） |
+| **进程内求值** | 209 `backend/.venv` 直接调 `get_available_tools()`：配置 **17** 个工具 → **暴露 21 个，`bash` 在列**（原 20） |
+| 界面 | `http://192.168.2.209:2026/login` **200**；服务 **active + enabled** |
+
+暴露数 **20 → 21** 完全对上，闸门已打开。
+
+⚠️ 顺带修正一条判据：日志里的 `Total tools loaded` 是**每次对话/agent run** 才打印，**不是启动时打印** —— 别因为它重启后没出现就误判"没生效"。所以这次我改用**直接调装配函数数条数**，比看日志更硬。
+
+---
+
+## 二、智能体会检查脚本是否恶意吗 —— **不会**
+
+我把相关代码全读了一遍，结论是：**八层防护里没有一层做"命令内容/语义的恶意判定"**。全是"工具级 / 路径级 / 输出级"约束。
+
+| # | 层 | 机制 | 看命令内容？ | 现状 |
+|---|---|---|---|---|
+| 1 | 工具准入 | `is_host_bash_allowed()` → bash **整个不进工具列表** | ❌ 只看工具名 | **已开**（本次改动） |
+| 2 | 护栏 | AllowlistProvider 按**工具名** allow/deny | ❌ | 未启用（配置全注释） |
+| 3 | 风险门 | TypeSafe：工具名+参数 JSON 发**外部** `/v1/systemone` 判风险 | ✅ 但走外网 API | 未启用（需 API key） |
+| 4 | 授权 | `authorization` RBAC 按角色限工具 | ❌ | `enabled: false` |
+| 5 | 路径守卫 | `validate_local_bash_command_paths()` 拦**绝对路径**/`file://` | ⚠️ 仅**形态**，非语义 | 本地方案下生效 |
+| 6 | 模型安全终止 | provider 报 `content_filter`/`SAFETY` 时**丢弃其 tool_calls** | ❌ 看 finish_reason | **enabled: true** |
+| 7 | 运行约束 | 超时 600s、输出截断 2 万字符、密钥/路径脱敏 | ❌ | 生效 |
+| 8 | 真隔离 | AioSandbox（容器）/ BoxLite（微VM） | ❌ **靠边界不靠检测** | 未采用（当前 Local） |
+
+代码里的原话比我说的更直接（并非我的推断）：
+
+- `sandbox/tools.py:1263` —「only a **best-effort guard** … **not a secure sandbox boundary** and must not be treated as isolation from the host filesystem」
+- `config.yaml:1639` —「LocalSandboxProvider is **not a secure isolation boundary** for shell access」
+
+**实务含义**：现在 209 上，智能体执行 `rm -rf ./x`、`curl … | sh`、`python -c "…"` **都不会被拦**；只有**白名单外的绝对路径**和 `file://` 会被路径守卫挡下（且相对路径不受限）。
+
+所以：**防恶意脚本的正解是换隔离边界（B 方案容器），而不是指望内容审查**。这是 DeerFlow 的设计取向，不是配置漏写。A 方案的本质是"信任"——它给的闸门是**准入许可**，不是**内容审查**。
+
+---
+
+## 三、待你确认
+
+1. **本机 `192.168.2.192` 是否同步改成 `true`？**（你说了"先处理 209"，所以本机我没动。脚本可直接复用，见上方文件）
+2. 209 上 `guardrails` / `authorization` 目前都是关的。如果你需要"按工具名限制"这类**准入类**管控，可以低成本开启第 2 层（零外部依赖）；但请注意它**依然不看命令内容**。要不要我出一份最小开启方案？
+3. 之前遗留：本机需双击 `Run-as-admin-lan-map.cmd` 换成持久规则；209 Windows 重启后 WSL 不自启，是否要加登录自启计划任务？

@@ -1,0 +1,3138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#05070c" />
+<title>齐天 · 个人助手</title>
+<meta name="description" content="齐天个人助手客户端：今日总览、日程管理、事务记录，并与智能体平台打通。" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305070c'/%3E%3Cpath d='M16 6l9 10-9 10-9-10z' fill='%23e01b33'/%3E%3Cpath d='M16 11l4.5 5L16 21l-4.5-5z' fill='%23ffc98a'/%3E%3C/svg%3E" />
+<style>
+/* ==========================================================================
+   齐天 · 个人助手客户端
+   设计对齐智能体平台的「齐天」皮肤令牌：深空黑 #05070c + 齐天红 #e01b33 + 暖金 #ffc98a
+   零外部依赖：无 CDN、无字体请求、无图片请求，断网也能开。
+   ========================================================================== */
+:root{
+  --bg:#05070c; --bg2:#080b12; --panel:#0a0d15; --rail:#04060a;
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.055);
+  --ink:#eaf0f8; --ink2:#b9c4d4; --ink3:#6d7789;
+  --red:#e01b33; --red2:#ff2d46; --red-d:#960021;
+  --amber:#ffc98a; --cyan:#5eead4; --violet:#b39dff; --blue:#7cb3ff;
+  --r:14px; --r-sm:10px; --rail-w:76px;
+  --glow-red:0 0 0 1px rgba(255,45,70,.28), 0 10px 34px -12px rgba(224,27,51,.55);
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink); font-family:var(--font);
+  font-weight:300; letter-spacing:.01em; overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+input,textarea,select{background:none;border:0;outline:none}
+::selection{background:rgba(224,27,51,.35)}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.11);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2);background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ── 背景氛围：极光 + 透视地格（纯 CSS，不挡交互） ────────────────────── */
+.aurora,.grid-floor{position:fixed;inset:0;pointer-events:none;z-index:0}
+.aurora{
+  background:
+    radial-gradient(58vw 44vh at 78% -8%, rgba(224,27,51,.20), transparent 68%),
+    radial-gradient(46vw 40vh at 4% 8%, rgba(124,179,255,.10), transparent 70%),
+    radial-gradient(52vw 40vh at 50% 110%, rgba(255,201,138,.07), transparent 72%);
+}
+.grid-floor{
+  inset:auto 0 0 0; height:46%;
+  background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
+  background-size:56px 56px;
+  transform:perspective(680px) rotateX(58deg);
+  transform-origin:50% 100%;
+  mask-image:linear-gradient(to top,rgba(0,0,0,.55),transparent 82%);
+  opacity:.5;
+}
+
+/* ── 骨架 ──────────────────────────────────────────────────────────────── */
+.app{position:relative;z-index:1;display:grid;grid-template-columns:var(--rail-w) 1fr;height:100dvh}
+.rail{
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:14px 0 12px;background:linear-gradient(180deg,rgba(4,6,10,.92),rgba(4,6,10,.72));
+  border-right:1px solid var(--line2);backdrop-filter:blur(10px);
+}
+.brand{position:relative;width:38px;height:38px;display:grid;place-items:center;margin-bottom:14px;border-radius:12px;transition:.3s}
+.brand svg{width:26px;height:26px;filter:drop-shadow(0 0 8px rgba(224,27,51,.6))}
+.brand::after{
+  content:"";position:absolute;inset:-3px;border-radius:15px;
+  background:conic-gradient(from 0deg,rgba(224,27,51,.85),rgba(255,201,138,.5),rgba(224,27,51,0) 62%);
+  opacity:.32;filter:blur(6px);z-index:-1;animation:spin 9s linear infinite;
+}
+@keyframes spin{to{transform:rotate(1turn)}}
+.nav{display:flex;flex-direction:column;gap:4px;width:100%;align-items:center}
+.nav-btn{
+  position:relative;width:46px;height:44px;display:grid;place-items:center;border-radius:12px;
+  color:var(--ink3);transition:color .2s,background .2s;
+}
+.nav-btn svg{width:20px;height:20px;stroke-width:1.6}
+.nav-btn:hover{color:var(--ink2);background:rgba(255,255,255,.045)}
+.nav-btn.on{color:var(--ink);background:rgba(224,27,51,.13)}
+.nav-btn.on::before{
+  content:"";position:absolute;left:-13px;top:50%;translate:0 -50%;width:3px;height:22px;
+  border-radius:0 3px 3px 0;background:linear-gradient(180deg,var(--red2),var(--red-d));
+  box-shadow:0 0 12px rgba(224,27,51,.9);
+}
+.nav-btn .tip{
+  position:absolute;left:calc(100% + 10px);top:50%;translate:0 -50%;
+  padding:5px 9px;border-radius:7px;background:#12161f;border:1px solid var(--line);
+  font-size:12px;color:var(--ink2);white-space:nowrap;opacity:0;pointer-events:none;transition:.16s;z-index:40;
+}
+.nav-btn:hover .tip{opacity:1;translate:4px -50%}
+.rail-spacer{flex:1}
+.avatar{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  font-size:12px;font-weight:600;color:#fff;
+  background:linear-gradient(145deg,var(--red),var(--red-d));
+  box-shadow:0 0 0 1px rgba(255,255,255,.14),0 6px 18px -8px rgba(224,27,51,.9);
+  border:0;padding:0;cursor:pointer;font-family:inherit;transition:.18s;
+}
+.avatar:hover{filter:brightness(1.12)}
+/* 未登录：不假装是某个人的账号，变灰并挂一个问号 */
+.avatar.anon{background:linear-gradient(145deg,#2a3140,#1a1f2a);color:var(--ink3);
+  box-shadow:0 0 0 1px var(--line)}
+
+/* ── 账号面板（点左下角头像弹出；挂 body 下，见 HTML 注释）────────────────── */
+.acct-pop{
+  position:fixed;left:calc(var(--rail-w) + 10px);bottom:16px;width:272px;z-index:60;
+  display:none;flex-direction:column;gap:2px;padding:14px;
+  border:1px solid var(--line2);border-radius:var(--r);
+  background:rgba(9,12,18,.97);backdrop-filter:blur(14px);
+  box-shadow:0 20px 50px -18px rgba(0,0,0,.9);
+}
+.acct-pop.on{display:flex}
+.acct-hd{display:flex;align-items:center;gap:10px;padding-bottom:11px;margin-bottom:6px;
+  border-bottom:1px solid var(--line2)}
+.acct-av{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;
+  font-size:13px;font-weight:600;color:#fff;background:linear-gradient(145deg,var(--red),var(--red-d))}
+.acct-av.anon{background:linear-gradient(145deg,#2a3140,#1a1f2a);color:var(--ink3)}
+.acct-id{min-width:0;display:flex;flex-direction:column;gap:2px}
+.acct-id b{font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-id span{font-size:11px;color:var(--ink3);font-family:var(--mono);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-row{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:5px 2px;font-size:11.5px;color:var(--ink3)}
+.acct-row em{font-style:normal;color:var(--ink2);font-family:var(--mono);font-size:11px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:168px}
+.acct-sep{height:1px;background:var(--line2);margin:7px 0 5px}
+.acct-item{border:0;background:transparent;font:inherit;font-size:12.5px;color:var(--ink2);
+  text-align:left;padding:8px 9px;border-radius:var(--r-sm);cursor:pointer;transition:.15s}
+.acct-item:hover{background:rgba(255,255,255,.06);color:var(--ink)}
+.acct-item.danger:hover{background:rgba(224,27,51,.14);color:#ff8a97}
+.acct-note{font-size:10.5px;line-height:1.6;color:var(--ink3);padding:8px 2px 0;
+  border-top:1px solid var(--line2);margin-top:6px}
+
+/* ── 未登录提示条（不阻断本地使用，但绝不默认「这就是某个人的账号」）──────── */
+.anonbar{display:none;align-items:center;gap:8px;padding:7px 14px;margin:0 26px 10px;
+  border:1px solid rgba(255,201,138,.32);border-radius:var(--r);font-size:12px;
+  color:var(--amber);background:rgba(255,201,138,.07)}
+.anonbar.on{display:flex}
+.anonbar .grow{flex:1}
+.anonbar button{border:1px solid rgba(255,201,138,.42);background:transparent;color:var(--amber);
+  font:inherit;font-size:11.5px;padding:3px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.anonbar button:hover{background:rgba(255,201,138,.14)}
+
+/* ── 主舞台 ─────────────────────────────────────────────────────────────── */
+.stage{display:flex;flex-direction:column;min-width:0;height:100dvh}
+.topbar{
+  display:flex;align-items:center;gap:16px;padding:14px 26px;
+  border-bottom:1px solid var(--line2);flex:0 0 auto;
+  background:linear-gradient(180deg,rgba(5,7,12,.6),rgba(5,7,12,0));
+}
+.crumb{display:flex;align-items:baseline;gap:10px;min-width:0}
+.crumb h1{margin:0;font-size:16px;font-weight:500;letter-spacing:.02em}
+.crumb span{font-size:12px;color:var(--ink3)}
+.topbar .grow{flex:1}
+.clock{
+  font-family:var(--mono);font-size:15px;color:var(--ink2);
+  font-variant-numeric:tabular-nums;letter-spacing:.04em;
+}
+.clock b{color:var(--ink);font-weight:400}
+.btn{
+  display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:9px;
+  border:1px solid var(--line);color:var(--ink2);font-size:13px;transition:.18s;white-space:nowrap;
+}
+.btn:hover{border-color:rgba(255,255,255,.2);color:var(--ink);background:rgba(255,255,255,.04)}
+.btn svg{width:15px;height:15px;stroke-width:1.7}
+.btn.primary{
+  border-color:transparent;color:#fff;font-weight:500;
+  background:linear-gradient(160deg,var(--red2),var(--red-d));
+  box-shadow:0 8px 22px -10px rgba(224,27,51,.95),inset 0 1px 0 rgba(255,255,255,.16);
+}
+.btn.primary:hover{filter:brightness(1.08);background:linear-gradient(160deg,var(--red2),var(--red-d))}
+.btn.ghost{border-color:transparent;color:var(--ink3)}
+.btn.ghost:hover{color:var(--ink)}
+/* 录入历史入口：默认给可见边框 + 图标，不然就是一行灰字，没人看得见 */
+#btnHist{border-color:var(--line);color:var(--ink2);background:rgba(255,255,255,.022);gap:5px}
+#btnHist:hover{border-color:rgba(224,27,51,.5);color:var(--ink);background:rgba(224,27,51,.1)}
+#btnHist svg{width:13px;height:13px;flex:none;opacity:.75}
+#btnHist .cnt{font-family:var(--mono);font-size:11.5px;color:var(--ink3)}
+#btnHist:hover .cnt{color:#ff8a97}
+
+.view{display:none;flex:1;min-height:0;overflow:auto;padding:22px 26px 30px}
+.view.on{display:block}
+.view.flex{display:none;flex-direction:column;padding:0;overflow:hidden}
+.view.flex.on{display:flex}
+
+/* ── 通用卡片 ──────────────────────────────────────────────────────────── */
+.card{
+  position:relative;background:linear-gradient(180deg,rgba(12,15,22,.92),rgba(9,11,17,.86));
+  border:1px solid var(--line2);border-radius:var(--r);backdrop-filter:blur(6px);
+}
+.card.pad{padding:16px 18px}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.card-h h3{margin:0;font-size:13px;font-weight:500;color:var(--ink2);letter-spacing:.06em}
+.card-h .grow{flex:1}
+.card-h .cnt{font-family:var(--mono);font-size:12px;color:var(--ink3)}
+.sec-title{
+  display:flex;align-items:center;gap:9px;margin:0 0 12px;font-size:12px;font-weight:500;
+  color:var(--ink3);letter-spacing:.1em;text-transform:uppercase;
+}
+.sec-title::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--red);box-shadow:0 0 10px rgba(224,27,51,.8)}
+
+/* ── 总览 ──────────────────────────────────────────────────────────────── */
+.hero{display:grid;grid-template-columns:1fr auto;gap:22px;align-items:end;margin-bottom:22px}
+.greet{font-size:23px;font-weight:300;letter-spacing:.02em;margin:0 0 6px}
+.greet b{font-weight:600;background:linear-gradient(100deg,#fff,var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:13px;color:var(--ink3)}
+.bigtime{
+  font-family:var(--mono);font-size:50px;line-height:.94;font-variant-numeric:tabular-nums;
+  letter-spacing:-.02em;color:var(--ink);white-space:nowrap;
+}
+.bigtime small{font-size:17px;color:var(--ink3);letter-spacing:.06em;margin-left:8px}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:22px}
+.stat{padding:14px 16px;border-radius:var(--r);border:1px solid var(--line2);background:rgba(255,255,255,.017);position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;inset:0;background:radial-gradient(120px 60px at 100% 0%,rgba(224,27,51,.13),transparent 70%);opacity:0;transition:.3s}
+.stat:hover::after{opacity:1}
+.stat .k{font-size:11px;color:var(--ink3);letter-spacing:.08em;text-transform:uppercase}
+.stat .v{font-family:var(--mono);font-size:29px;font-variant-numeric:tabular-nums;margin-top:4px;line-height:1.05}
+.stat .v em{font-style:normal;font-size:12px;color:var(--ink3);margin-left:4px}
+.stat.warn .v{color:var(--red2)}
+.stat.good .v{color:var(--cyan)}
+
+.cols{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;align-items:start}
+
+/* 时间轴 */
+.tl{position:relative;padding-left:20px}
+.tl::before{content:"";position:absolute;left:5px;top:4px;bottom:4px;width:1px;background:linear-gradient(180deg,var(--line),transparent)}
+.tl-item{position:relative;display:flex;gap:12px;padding:9px 0;align-items:flex-start;cursor:pointer;border-radius:8px}
+.tl-item:hover .tl-title{color:#fff}
+.tl-item::before{
+  content:"";position:absolute;left:-19px;top:15px;width:7px;height:7px;border-radius:50%;
+  background:var(--bg);border:1.5px solid var(--ink3);transition:.2s;
+}
+.tl-item.live::before{border-color:var(--red2);background:var(--red2);box-shadow:0 0 0 4px rgba(224,27,51,.18)}
+.tl-item.done::before{border-color:var(--cyan);background:var(--cyan)}
+.tl-time{font-family:var(--mono);font-size:12px;color:var(--ink3);width:46px;flex:0 0 46px;padding-top:2px;font-variant-numeric:tabular-nums}
+.tl-body{min-width:0;flex:1;padding-right:24px}
+/* 两个操作默认不可见：340px 宽的当日面板里，常驻按钮会把标题和标签挤成两行。 */
+.tl-acts{position:absolute;right:0;top:7px;display:flex;gap:3px;opacity:0;transition:.16s}
+.tl-item:hover .tl-acts{opacity:1}
+.tl-act{height:20px;padding:0 6px;font-size:11px;color:var(--ink3);border-radius:6px}
+.tl-act:hover{color:var(--ink);background:rgba(255,255,255,.08)}
+.tl-act.danger:hover{color:#ff8a97;background:rgba(224,27,51,.14)}
+/* 已取消的日程：留痕但不抢注意力 */
+.tag.off{background:rgba(255,255,255,.07);color:var(--ink3);border:1px solid rgba(255,255,255,.08)}
+.tl-title{font-size:14px;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap;row-gap:5px}
+.tl-item.done .tl-title{color:var(--ink3);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)}
+.tl-note{font-size:12px;color:var(--ink3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{
+  display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:5px;font-size:11px;
+  letter-spacing:.04em;border:1px solid transparent;white-space:nowrap;
+}
+.tag.work{color:#ff9aa6;background:rgba(224,27,51,.14);border-color:rgba(224,27,51,.28)}
+.tag.meet{color:#8ee9dc;background:rgba(94,234,212,.11);border-color:rgba(94,234,212,.22)}
+.tag.person{color:var(--amber);background:rgba(255,201,138,.11);border-color:rgba(255,201,138,.22)}
+.tag.study{color:var(--violet);background:rgba(179,157,255,.11);border-color:rgba(179,157,255,.22)}
+.tag.other{color:var(--ink2);background:rgba(255,255,255,.06);border-color:var(--line)}
+
+/* 快捷记录 */
+.quick{display:flex;gap:10px;align-items:center;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.02);transition:.2s}
+.quick:focus-within{border-color:rgba(224,27,51,.55);box-shadow:0 0 0 3px rgba(224,27,51,.1)}
+
+/* 一段话多条：批量确认面板 */
+.bd-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:6px}
+.bd-row:last-child{border-bottom:0}
+.bd-row:hover{background:rgba(255,255,255,.03)}
+.bd-row input[type=checkbox]{width:15px;height:15px;flex:none;accent-color:#e01b33;cursor:pointer}
+.bd-time{font-size:12px;color:var(--ink2);min-width:104px;flex:none;font-variant-numeric:tabular-nums}
+.bd-name{font-size:13px;color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-kind{font-size:11px;color:var(--ink3);flex:none}
+.bd-clash{font-size:11px;color:#ff8a97;flex:none}
+/* ── 录入历史：留底原文，事后核验「我这句话被拆成了什么」 ── */
+.modal.wide{width:min(560px,100%)}
+.hq-list{display:flex;flex-direction:column;max-height:min(54vh,440px);overflow:auto;margin:0 -6px}
+.hq-item{padding:10px 6px 10px 9px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px;position:relative}
+.hq-item:last-child{border-bottom:0}
+.hq-item:hover{background:rgba(255,255,255,.03)}
+.hq-item.on{background:rgba(255,255,255,.035)}
+.hq-item::before{content:"";position:absolute;left:1px;top:9px;bottom:9px;width:2px;border-radius:2px;background:transparent;transition:background .15s}
+.hq-item.on::before{background:#e01b33}
+.hq-head{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink3)}
+.hq-arrow{flex:none;font-size:8px;color:var(--ink3);transition:transform .18s;display:inline-block}
+.hq-item.on .hq-arrow{transform:rotate(90deg);color:#ff6b7d}
+.hq-src{font-size:10.5px;color:var(--ink3);border:1px solid var(--line);border-radius:5px;padding:1px 5px;flex:none}
+.hq-n{margin-left:auto;font-size:11px;color:var(--ink2);flex:none;font-variant-numeric:tabular-nums}
+.hq-n.zero{color:#ff8a97}
+.hq-text{font-size:13px;color:var(--ink);line-height:1.55;margin-top:5px;word-break:break-word}
+.hq-body{display:none;margin:9px 0 2px 15px;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}
+.hq-item.on .hq-body{display:block}
+.hq-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;color:var(--ink2)}
+.hq-row+.hq-row{border-top:1px dashed rgba(255,255,255,.055)}
+.hq-t{color:var(--ink);font-variant-numeric:tabular-nums;min-width:104px;flex:none;font-size:11.5px}
+.hq-ti{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.hq-k{font-size:10.5px;color:var(--ink3);flex:none}
+.hq-gone{opacity:.42}
+.hq-gone .hq-ti{text-decoration:line-through}
+.hq-warn{font-size:11.5px;color:#ff8a97;padding:4px 0}
+.hq-empty{font-size:12.5px;color:var(--ink3);text-align:center;padding:30px 0;line-height:1.8}
+.bd-hint{font-size:12px;color:var(--ink3);margin-bottom:4px;line-height:1.6}
+.quick input{flex:1;font-size:13.5px;color:var(--ink);min-width:0}
+.quick input::placeholder{color:var(--ink3)}
+.quick kbd{font-family:var(--mono);font-size:10px;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:2px 5px}
+/* 语音输入：点一下录音，再点一下结束；录音中变红脉动 */
+.mic{
+  display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:8px;
+  border:1px solid var(--line);color:var(--ink3);background:rgba(255,255,255,.03);
+  cursor:pointer;transition:.16s;
+}
+.mic:hover{color:var(--ink);border-color:rgba(255,255,255,.22)}
+.mic svg{width:14px;height:14px;stroke-width:1.8}
+.mic.on{color:#fff;background:var(--red2);border-color:var(--red2);
+  box-shadow:0 0 0 4px rgba(224,27,51,.18);animation:micPulse 1.2s ease-in-out infinite}
+@keyframes micPulse{50%{box-shadow:0 0 0 7px rgba(224,27,51,.06)}}
+.quick input.busy{opacity:.55}
+/* 来源标记：视觉很轻，但每条记录都能回答「哪来的」 */
+.src{font-size:10px;padding:1px 5px;border-radius:4px;white-space:nowrap;
+  color:var(--ink3);border:1px solid var(--line);line-height:1.5}
+.src.voice{color:var(--cyan);border-color:rgba(94,234,212,.3);background:rgba(94,234,212,.08)}
+
+/* 事务卡（列表/看板共用） */
+.matter{
+  position:relative;display:flex;gap:10px;padding:11px 12px 11px 14px;border-radius:11px;
+  border:1px solid var(--line2);background:rgba(255,255,255,.017);transition:.18s;cursor:pointer;
+}
+.matter:hover{border-color:rgba(255,255,255,.17);background:rgba(255,255,255,.035);transform:translateY(-1px)}
+.matter::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--ink3)}
+.matter[data-p="high"]::before{background:linear-gradient(180deg,var(--red2),var(--red-d));box-shadow:0 0 10px rgba(224,27,51,.55)}
+.matter[data-p="mid"]::before{background:var(--amber)}
+.matter[data-p="low"]::before{background:#4c5568}
+.matter .mt{flex:1;min-width:0}
+.matter .h{font-size:13.5px;color:var(--ink);line-height:1.35;word-break:break-word}
+.matter.finished .h{color:var(--ink3);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.22)}
+/* 已取消：整卡降透明度、左侧竖条变中性，别再拿优先级红色抢注意力 */
+.matter.canceled{opacity:.6}
+.matter.canceled::before{background:rgba(255,255,255,.2)!important;box-shadow:none!important}
+.matter.canceled:hover{opacity:.85}
+.matter .m{display:flex;gap:8px;align-items:center;margin-top:5px;font-size:11.5px;color:var(--ink3);flex-wrap:wrap}
+.matter .due.over{color:var(--red2)}
+.matter .due.soon{color:var(--amber)}
+.chk{
+  width:17px;height:17px;flex:0 0 17px;margin-top:1px;border-radius:5px;border:1.5px solid rgba(255,255,255,.24);
+  display:grid;place-items:center;transition:.18s;
+}
+.chk:hover{border-color:var(--cyan)}
+.chk svg{width:11px;height:11px;opacity:0;stroke:#04121a;stroke-width:3}
+.matter.finished .chk{background:var(--cyan);border-color:var(--cyan)}
+.matter.finished .chk svg{opacity:1}
+
+.empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 10px;color:var(--ink3);font-size:13px}
+.empty svg{width:26px;height:26px;opacity:.5;stroke-width:1.4}
+.empty .sm{font-size:11.5px;opacity:.75}
+
+/* ── 日程 ──────────────────────────────────────────────────────────────── */
+.agenda-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+.cal{border-radius:var(--r);border:1px solid var(--line2);background:linear-gradient(180deg,rgba(12,15,22,.9),rgba(9,11,17,.84));padding:16px 16px 14px}
+.cal-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.cal-h .mon{font-size:15px;font-weight:500;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.cal-h .grow{flex:1}
+.icon-btn{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line2);color:var(--ink2);transition:.18s}
+.icon-btn:hover{border-color:rgba(255,255,255,.2);color:var(--ink);background:rgba(255,255,255,.05)}
+.icon-btn svg{width:15px;height:15px;stroke-width:1.8}
+.cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:7px}
+.cal-dow div{text-align:center;font-size:11px;color:var(--ink3);letter-spacing:.06em;padding:3px 0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;grid-auto-rows:clamp(46px,6.4vh,60px)}
+.day{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border-radius:9px;border:1px solid transparent;font-family:var(--mono);font-size:13px;color:var(--ink2);
+  transition:.16s;font-variant-numeric:tabular-nums;
+}
+.day:hover{background:rgba(255,255,255,.05);border-color:var(--line)}
+.day.out{color:#39404f}
+.day.today{color:#fff;border-color:rgba(224,27,51,.6);box-shadow:inset 0 0 20px rgba(224,27,51,.16)}
+.day.sel{background:linear-gradient(160deg,rgba(224,27,51,.26),rgba(150,0,33,.16));border-color:rgba(255,45,70,.65);color:#fff}
+.dots{display:flex;gap:2px;height:4px;align-items:center}
+.dots i{width:4px;height:4px;border-radius:50%;background:var(--red2);display:block}
+.dots i.b{background:var(--amber)}
+
+.day-panel{display:flex;flex-direction:column;gap:10px}
+.day-h{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.day-h .d{font-family:var(--mono);font-size:19px;color:var(--ink)}
+.day-h .w{font-size:12px;color:var(--ink3)}
+
+/* ── 事务看板 ──────────────────────────────────────────────────────────── */
+.mb-toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.search{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.02);min-width:230px;transition:.2s}
+.search:focus-within{border-color:rgba(224,27,51,.5);box-shadow:0 0 0 3px rgba(224,27,51,.09)}
+.search svg{width:14px;height:14px;color:var(--ink3);stroke-width:1.8}
+.search input{flex:1;font-size:13px}
+.seg{display:flex;padding:2px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.02)}
+.seg button{padding:5px 11px;border-radius:7px;font-size:12.5px;color:var(--ink3);transition:.16s}
+.seg button.on{color:#fff;background:rgba(224,27,51,.22);box-shadow:inset 0 0 0 1px rgba(255,45,70,.35)}
+.seg button:hover{color:var(--ink2)}
+.kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+.kcol{display:flex;flex-direction:column;gap:9px;min-width:0}
+.kcol-h{display:flex;align-items:center;gap:8px;padding:0 2px 2px}
+.kcol-h span{font-size:12px;color:var(--ink2);letter-spacing:.06em}
+.kcol-h em{font-family:var(--mono);font-style:normal;font-size:11px;color:var(--ink3);background:rgba(255,255,255,.06);border-radius:20px;padding:1px 7px}
+.kcol-h .bar{width:7px;height:7px;border-radius:50%}
+.kcol[data-s="todo"] .bar{background:var(--ink3)}
+.kcol[data-s="doing"] .bar{background:var(--amber);box-shadow:0 0 8px rgba(255,201,138,.7)}
+.kcol[data-s="done"] .bar{background:var(--cyan);box-shadow:0 0 8px rgba(94,234,212,.6)}
+.kcol-body{display:flex;flex-direction:column;gap:8px;min-height:60px}
+
+/* ── AI 视图 ───────────────────────────────────────────────────────────── */
+.ai-bar{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--line2);flex:0 0 auto;background:rgba(5,7,12,.7)}
+.ai-bar .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 9px var(--cyan)}
+.ai-bar .t{font-size:12.5px;color:var(--ink2)}
+.ai-bar .grow{flex:1}
+.ai-frame{flex:1;width:100%;border:0;background:#05070c;min-height:0}
+.ai-fallback{display:none;padding:26px;text-align:center;color:var(--ink3);font-size:13px}
+.ai-fallback a{color:var(--amber)}
+
+/* 沉浸模式：AI 视图下收起客户端自身导航，只留内嵌的智能体平台（Esc 或再点按钮退出）。
+   注意必须改成单列：.rail 设 display:none 后 .stage 会成为第一个网格项，
+   若仍保留「0 1fr」两列，它会被塞进宽度为 0 的第一列 → 整屏空白。 */
+.app.immersive{grid-template-columns:1fr}
+.app.immersive .rail,
+.app.immersive .topbar{display:none}
+
+/* ── 弹窗 / 提示 ───────────────────────────────────────────────────────── */
+.mask{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:rgba(2,3,6,.68);backdrop-filter:blur(7px);padding:20px}
+.mask.on{display:grid}
+.modal{
+  width:min(460px,100%);border-radius:16px;border:1px solid rgba(255,255,255,.13);
+  background:linear-gradient(180deg,#0d1018,#080a11);box-shadow:0 40px 90px -30px #000,0 0 0 1px rgba(224,27,51,.1);
+  animation:pop .22s cubic-bezier(.2,.9,.3,1.1);
+}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.985)}}
+.modal-h{display:flex;align-items:center;gap:10px;padding:16px 18px 12px}
+.modal-h h3{margin:0;font-size:14px;font-weight:500}
+.modal-h .grow{flex:1}
+.modal-b{padding:0 18px 4px;display:flex;flex-direction:column;gap:12px}
+.modal-f{display:flex;gap:9px;justify-content:flex-end;padding:14px 18px 16px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:11.5px;color:var(--ink3);letter-spacing:.05em}
+.field input,.field textarea,.field select{
+  border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13.5px;
+  background:rgba(255,255,255,.025);transition:.18s;
+}
+.field textarea{resize:vertical;min-height:64px}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:rgba(224,27,51,.55);box-shadow:0 0 0 3px rgba(224,27,51,.1)}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field select option{background:#0d1018}
+
+.toasts{position:fixed;right:18px;bottom:18px;z-index:120;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{
+  display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:10px;font-size:13px;
+  background:#12161f;border:1px solid var(--line);box-shadow:0 18px 40px -18px #000;animation:tin .2s ease-out;
+}
+@keyframes tin{from{opacity:0;transform:translateX(14px)}}
+.toast .k{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+
+/* ── 响应式 ────────────────────────────────────────────────────────────── */
+@media (max-width:1180px){
+  .cols{grid-template-columns:1fr}
+  .agenda-grid{grid-template-columns:1fr}
+}
+@media (max-width:880px){
+  .app{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .rail{
+    position:fixed;left:0;right:0;bottom:0;flex-direction:row;justify-content:space-around;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line2);
+    background:rgba(4,6,10,.96);z-index:60;
+  }
+  .brand,.rail-spacer,.avatar{display:none}
+  .nav{flex-direction:row;justify-content:space-around}
+  .nav-btn.on::before{left:50%;top:-6px;translate:-50% 0;width:22px;height:3px;border-radius:0 0 3px 3px}
+  .nav-btn .tip{display:none}
+  .stage{height:calc(100dvh - 62px)}
+  .view{padding:16px 14px 26px}
+  .topbar{padding:12px 14px}
+  .stats{grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .stat{padding:11px 12px}
+  .stat .v{font-size:23px}
+  .hero{grid-template-columns:1fr;gap:10px}
+  .bigtime{font-size:38px}
+  .agenda-grid,.kanban{grid-template-columns:1fr}
+  .search{min-width:0;flex:1}
+}
+/* ── 情报视图（TrackCompass 只读快照）────────────────────────────── */
+.intel-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:14px;
+  border:1px solid var(--line2);border-radius:var(--r);
+  background:linear-gradient(90deg,rgba(224,27,51,.085),rgba(255,255,255,.012) 55%,transparent)}
+.intel-head .k{font-size:10.5px;letter-spacing:.09em;color:var(--ink3);text-transform:uppercase}
+.intel-head .v{font-family:var(--mono);font-size:12.5px;color:var(--ink2)}
+.intel-head .v.stale{color:var(--amber)}
+.intel-head .grow{flex:1}
+/* 标签和它的值绑成一组，窄屏换行时不会「来源」留在上一行、值掉到下一行 */
+.intel-head .kv{display:inline-flex;align-items:center;gap:8px;min-width:0}
+/* 新鲜度徽标：把「多久以前」直接标在头上，别让人自己拿日期减今天 */
+.intel-head .fresh{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);
+  color:var(--ink3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.intel-head .fresh.ok{color:#5eead4;border-color:rgba(94,234,212,.32);background:rgba(94,234,212,.08)}
+.intel-head .fresh.warn{color:var(--amber);border-color:rgba(245,181,68,.38);background:rgba(245,181,68,.09)}
+.intel-head .fresh.bad{color:#ff6b7d;border-color:rgba(224,27,51,.45);background:rgba(224,27,51,.11)}
+.intel-reload{border:1px solid var(--line);background:transparent;color:var(--ink2);font:inherit;font-size:12px;
+  padding:5px 11px;border-radius:999px;cursor:pointer;transition:.18s;
+  display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.intel-reload:hover{color:var(--ink);border-color:rgba(224,27,51,.5);background:rgba(224,27,51,.1)}
+.intel-reload svg{width:13px;height:13px;flex:none;stroke-width:1.9}
+.intel-reload.busy{opacity:.55;pointer-events:none}
+.intel-reload.busy svg{animation:intelSpin .9s linear infinite}
+@keyframes intelSpin{to{transform:rotate(360deg)}}
+.intel-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.intel-tabs button{border:1px solid var(--line);background:transparent;color:var(--ink3);font:inherit;font-size:12px;
+  padding:5px 11px;border-radius:999px;cursor:pointer;transition:.18s;display:inline-flex;gap:5px;align-items:center}
+.intel-tabs button:hover{color:var(--ink2)}
+.intel-tabs button.on{color:#fff;background:rgba(224,27,51,.16);border-color:rgba(224,27,51,.42)}
+.intel-tabs button em{font-style:normal;font-family:var(--mono);font-size:10.5px;color:var(--ink3)}
+.intel-tabs button.on em{color:#ffc9d0}
+/* 整屏不滚，三张卡片各自内部滚动（看板体感） */
+#v-intel.on{display:flex;flex-direction:column;overflow:hidden}
+.intel-grid{flex:1;min-height:0;display:grid;gap:14px;
+  grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);
+  grid-template-rows:minmax(0,1.15fr) minmax(0,.85fr)}
+.intel-grid>.span2{grid-column:1/-1}
+#v-intel .card{display:flex;flex-direction:column;min-height:0}
+#v-intel .card-h{flex:none}
+/* 每张卡自己的「截至」—— 三块数据新鲜度不同（预警可能停在几周前），
+   只给一个统一日期会让旧内容看起来像今天的新数据。 */
+#v-intel .card-h .asof{font-size:11px;color:var(--ink3);margin-right:9px;white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+#v-intel .card-h .asof.stale{color:var(--amber)}
+.intel-list{flex:1;min-height:0;overflow:auto;padding-right:4px;max-height:none}
+.intel-list::-webkit-scrollbar{width:6px}
+.intel-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
+.tr{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.tr:last-child{border-bottom:0}
+.tr .sc{min-width:50px;text-align:right;font-family:var(--mono);font-size:15px;line-height:1.15;color:var(--cyan)}
+.tr .sc small{display:block;font-size:10px;color:var(--ink3);margin-top:2px}
+.tr .b{flex:1;min-width:0}
+.tr .nm{font-size:13.5px;color:var(--ink);line-height:1.35}
+.tr .ds{font-size:12px;color:var(--ink3);margin-top:3px;line-height:1.5;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tr .mt{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.meter{height:3px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:7px}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--red-d),var(--red2))}
+.dir{font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid;white-space:nowrap}
+.dir.tailwind{color:var(--cyan);border-color:rgba(94,234,212,.3);background:rgba(94,234,212,.09)}
+.dir.headwind{color:var(--amber);border-color:rgba(255,201,138,.3);background:rgba(255,201,138,.09)}
+.dir.neutral{color:var(--ink3);border-color:var(--line)}
+.al{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.al:last-child{border-bottom:0}
+.al .lv{width:3px;border-radius:3px;flex:none}
+.al.high .lv{background:var(--red2);box-shadow:0 0 10px rgba(255,45,70,.5)}
+.al.medium .lv{background:var(--amber)}
+.al.low .lv{background:rgba(255,255,255,.18)}
+.al .tl{font-size:13.5px;color:var(--ink);line-height:1.35}
+.al .sm{font-size:12px;color:var(--ink3);margin-top:3px;line-height:1.5;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.al .mt{margin-top:5px;display:flex;gap:8px;align-items:center;font-size:11px;color:var(--ink3)}
+.al .mt b{font-weight:500;color:var(--ink2)}
+.sg{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);cursor:pointer}
+.sg:last-child{border-bottom:0}
+.sg .tl{font-size:13px;color:var(--ink2);line-height:1.45;transition:.16s}
+.sg:hover .tl{color:#fff}
+.sg .mt{margin-top:4px;display:flex;gap:8px;align-items:center;font-size:11px;color:var(--ink3);flex-wrap:wrap}
+.sg .ar{color:var(--ink3);font-size:12px;opacity:0;transition:.16s;align-self:center}
+.sg:hover .ar{opacity:1;color:var(--red2)}
+.intel-empty{padding:22px 14px;text-align:center;color:var(--ink3);font-size:12.5px;line-height:1.8}
+.intel-empty code{font-family:var(--mono);font-size:11.5px;color:var(--ink2);
+  background:rgba(255,255,255,.05);padding:1px 6px;border-radius:5px}
+@media (max-width:900px){
+  #v-intel.on{display:block;overflow:auto}
+  .intel-grid{display:block}
+  #v-intel .card{display:block;margin-bottom:12px}
+  .intel-list{max-height:62vh}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="aurora"></div>
+<div class="grid-floor"></div>
+
+<div class="app">
+  <!-- 左导轨 -->
+  <aside class="rail">
+    <div class="brand" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none">
+        <path d="M16 5l9.5 11L16 27 6.5 16z" fill="url(#g1)"/>
+        <path d="M16 11l4.6 5-4.6 5-4.6-5z" fill="#ffc98a" opacity=".92"/>
+        <defs><linearGradient id="g1" x1="6" y1="6" x2="26" y2="26">
+          <stop stop-color="#ff2d46"/><stop offset="1" stop-color="#960021"/>
+        </linearGradient></defs>
+      </svg>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-btn on" data-view="overview" aria-label="总览">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span class="tip">总览 · Alt+1</span>
+      </button>
+      <button class="nav-btn" data-view="agenda" aria-label="日程">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+        <span class="tip">日程 · Alt+2</span>
+      </button>
+      <button class="nav-btn" data-view="matters" aria-label="事务">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 5h10M9 12h10M9 19h10"/><circle cx="4.5" cy="5" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="19" r="1.4" fill="currentColor" stroke="none"/></svg>
+        <span class="tip">事务 · Alt+3</span>
+      </button>
+      <button class="nav-btn" data-view="ai" aria-label="AI 助手">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>
+        <span class="tip">AI 助手 · Alt+4</span>
+      </button>
+      <button class="nav-btn" data-view="intel" aria-label="情报">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8.5" opacity=".45"/><circle cx="12" cy="12" r="4.5" opacity=".7"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2"/></svg>
+        <span class="tip">情报 · Alt+5</span>
+      </button>
+    </nav>
+    <div class="rail-spacer"></div>
+    <button class="avatar anon" id="avBtn" aria-haspopup="menu" aria-expanded="false" title="账号">?</button>
+  </aside>
+
+  <!-- 主舞台 -->
+  <main class="stage">
+    <header class="topbar">
+      <div class="crumb">
+        <h1 id="viewTitle">今日总览</h1>
+        <span id="viewSub">Everything at a glance</span>
+      </div>
+      <div class="grow"></div>
+      <div class="clock" id="clock">--:--<b>:</b>--</div>
+      <button class="btn" id="btnNew" title="新建（N）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14"/></svg>
+        新建
+      </button>
+    </header>
+
+    <!-- 未登录提示：不阻断本地使用，但绝不默认「这就是某个人的账号」 -->
+    <div class="anonbar" id="anonBar">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+        style="flex:none" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.2v.1"/></svg>
+      <span id="anonText">未登录：以下数据只在这台浏览器里，不属于任何账号。登录后按账号分开存。</span>
+      <span class="grow"></span>
+      <button id="anonLogin">用智能体平台账号登录</button>
+    </div>
+
+    <!-- 总览 -->
+    <section class="view on" id="v-overview">
+      <div class="hero">
+        <div>
+          <p class="greet" id="greet">你好</p>
+          <div class="sub" id="subLine">正在载入…</div>
+        </div>
+        <div class="bigtime" id="bigTime">--:--<small>--</small></div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="k">今日日程</div><div class="v" id="s1">0<em>项</em></div></div>
+        <div class="stat"><div class="k">进行中事务</div><div class="v" id="s2">0<em>项</em></div></div>
+        <div class="stat warn"><div class="k">已逾期</div><div class="v" id="s3">0<em>项</em></div></div>
+      </div>
+
+      <div class="cols">
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+          <div class="card pad">
+            <div class="card-h">
+              <h3>今日时间轴</h3><div class="grow"></div>
+              <span class="cnt" id="tlCount">0</span>
+            </div>
+            <div class="tl" id="timeline"></div>
+          </div>
+          <div class="card pad">
+            <div class="card-h"><h3>最近事务</h3><div class="grow"></div>
+              <button class="btn ghost" data-goto="matters" style="height:26px;padding:0 8px;font-size:12px">全部 →</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px" id="recentMatters"></div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+          <div class="card pad">
+            <div class="card-h"><h3>快捷记录</h3><div class="grow"></div>
+              <button class="btn ghost" id="btnHist" type="button" style="height:26px;padding:0 9px;font-size:12px" title="回看每次录入的原始说法，以及被拆成了几条安排">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3.2 2"/></svg>
+                历史 <span class="cnt" id="histCnt">0</span> →
+              </button>
+            </div>
+            <div class="quick">
+              <input id="quickInput" placeholder="记一件事，或点右侧麦克风说一句…" maxlength="300" />
+              <button class="mic" data-mic="quickInput" type="button" aria-label="语音输入" title="语音输入">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+              </button>
+              <kbd>↵</kbd>
+            </div>
+            <p class="sub" style="margin:9px 0 0;font-size:11.5px">默认进「待办」；说出「明天下午3点…」这类带时刻的话，会自动改走日程并预填好时间。一句话里带多个时刻（如「10点客户来访，12点午餐，17点送客」）会拆成多条让你勾选；同名的那几条会自动补上时间或日期区分。每次录入的原文都留底，点右上「历史」可回看。</p>
+          </div>
+
+          <div class="card pad">
+            <div class="card-h"><h3>今日完成</h3><div class="grow"></div><span class="cnt" id="doneCnt">0</span></div>
+            <div style="display:flex;flex-direction:column;gap:8px" id="doneList"></div>
+          </div>
+
+          <div class="card pad" style="border-color:rgba(224,27,51,.22);background:linear-gradient(160deg,rgba(224,27,51,.09),rgba(9,11,17,.85))">
+            <div class="card-h"><h3 style="color:var(--ink)">交给 AI 处理</h3></div>
+            <p class="sub" style="margin:0 0 12px;font-size:12px;line-height:1.6">
+              把当前事务或一段描述交给智能体，让它拆解、检索或直接产出。
+            </p>
+            <button class="btn primary" id="btnAiHandoff" style="width:100%;justify-content:center">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+              打开 AI 助手
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 日程 -->
+    <section class="view" id="v-agenda">
+      <div class="agenda-grid">
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+          <div class="cal">
+            <div class="cal-h">
+              <button class="icon-btn" id="calPrev" aria-label="上个月">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M15 6l-6 6 6 6"/></svg>
+              </button>
+              <div class="mon" id="calMon">—</div>
+              <button class="icon-btn" id="calNext" aria-label="下个月">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 6l6 6-6 6"/></svg>
+              </button>
+              <div class="grow"></div>
+              <button class="btn ghost" id="calToday" style="height:28px;font-size:12px">今天</button>
+            </div>
+            <div class="cal-dow"><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div></div>
+            <div class="cal-grid" id="calGrid"></div>
+          </div>
+
+          <div class="card pad">
+            <div class="card-h"><h3>接下来 7 天</h3><div class="grow"></div><span class="cnt" id="upCnt">—</span></div>
+            <div id="upcoming"></div>
+          </div>
+        </div>
+
+        <div class="day-panel">
+          <div class="card pad">
+            <div class="day-h"><span class="d" id="dayNum">—</span><span class="w" id="dayWeek"></span>
+              <div style="flex:1"></div>
+              <button class="icon-btn" id="btnAddEvent" aria-label="新建事件">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+            <div class="tl" id="dayList" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 事务 -->
+    <section class="view" id="v-matters">
+      <div class="mb-toolbar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
+          <input id="mSearch" placeholder="搜索事务…（/）" />
+        </div>
+        <div class="seg" id="mFilter">
+          <button class="on" data-f="all">全部</button>
+          <button data-f="overdue">逾期</button>
+          <button data-f="today">今日到期</button>
+          <button data-f="week">本周</button>
+        </div>
+        <div style="flex:1"></div>
+        <div class="quick" style="min-width:260px">
+          <input id="mQuick" placeholder="新建事务，回车…" maxlength="300" />
+          <button class="mic" data-mic="mQuick" type="button" aria-label="语音输入" title="语音输入">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+          </button>
+          <kbd>↵</kbd>
+        </div>
+      </div>
+      <div class="kanban">
+        <div class="kcol" data-s="todo">
+          <div class="kcol-h"><i class="bar"></i><span>待办</span><em id="n-todo">0</em></div>
+          <div class="kcol-body" id="col-todo"></div>
+        </div>
+        <div class="kcol" data-s="doing">
+          <div class="kcol-h"><i class="bar"></i><span>进行中</span><em id="n-doing">0</em></div>
+          <div class="kcol-body" id="col-doing"></div>
+        </div>
+        <div class="kcol" data-s="done">
+          <div class="kcol-h"><i class="bar"></i><span>已完成</span><em id="n-done">0</em></div>
+          <div class="kcol-body" id="col-done"></div>
+        </div>
+        <div class="kcol" data-s="canceled">
+          <div class="kcol-h"><i class="bar"></i><span>已取消</span><em id="n-canceled">0</em></div>
+          <div class="kcol-body" id="col-canceled"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 情报（TrackCompass 只读快照）-->
+    <section class="view" id="v-intel">
+      <div class="intel-head">
+        <span class="kv"><span class="k">数据截至</span><span class="v" id="intelAsOf">载入中…</span></span>
+        <span class="kv">
+          <span class="k">快照</span><span class="v" id="intelGen">载入中…</span>
+          <span class="fresh" id="intelFresh">—</span>
+        </span>
+        <span class="kv"><span class="k">来源</span><span class="v" id="intelSources">—</span></span>
+        <div class="grow"></div>
+        <button class="intel-reload" id="btnIntelReload"
+          title="重新读一次快照文件（不改数据）。文件本身要由导出脚本重新生成才会变新。">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 11a8 8 0 10-2.6 5.9"/><path d="M20 5v6h-6"/></svg>
+          <span>刷新</span>
+        </button>
+        <div class="intel-tabs" id="intelTabs">
+          <button class="on" data-lane="all">全部 <em id="c-all">0</em></button>
+          <button data-lane="news">新闻 <em id="c-news">0</em></button>
+          <button data-lane="policy">政策 <em id="c-policy">0</em></button>
+          <button data-lane="paper">论文 <em id="c-paper">0</em></button>
+          <button data-lane="notice">公告 <em id="c-notice">0</em></button>
+        </div>
+      </div>
+
+      <div class="intel-grid">
+        <div class="card pad">
+          <div class="card-h"><i class="bar"></i><h3>趋势雷达</h3><div class="grow"></div><span class="asof" id="asTrends">—</span><span class="cnt" id="nTrends">0</span></div>
+          <div class="intel-list" id="trendList"><div class="intel-empty">载入中…</div></div>
+        </div>
+        <div class="card pad">
+          <div class="card-h"><i class="bar"></i><h3>重大消息</h3><div class="grow"></div><span class="asof" id="asAlerts">—</span><span class="cnt" id="nAlerts">0</span></div>
+          <div class="intel-list" id="alertList"><div class="intel-empty">载入中…</div></div>
+        </div>
+        <div class="card pad span2">
+          <div class="card-h"><i class="bar"></i><h3>新闻披露</h3><div class="grow"></div><span class="asof" id="asSignals">—</span><span class="cnt" id="nSignals">0</span></div>
+          <div class="intel-list" id="signalList"><div class="intel-empty">载入中…</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI -->
+    <section class="view flex" id="v-ai">
+      <div class="ai-bar">
+        <i class="dot"></i>
+        <span class="t">智能体平台 · 同源内嵌</span>
+        <div class="grow"></div>
+        <button class="btn ghost" id="aiReload" style="height:28px;font-size:12px">刷新</button>
+        <button class="btn ghost" id="aiThemeDark" style="height:28px;font-size:12px" title="把内嵌的智能体面板切到深色（写同源 localStorage 的 theme）">深色</button>
+        <button class="btn ghost" id="aiThemeQitian" style="height:28px;font-size:12px" title="把内嵌的智能体面板切到齐天皮肤">齐天</button>
+        <button class="btn ghost" id="aiFull" style="height:28px;font-size:12px" title="收起客户端导航，只留 AI（Esc 退出）">沉浸</button>
+        <button class="btn" id="aiOpen" style="height:28px;font-size:12px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 4h6v6M20 4l-8 8"/><path d="M19 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1h5"/></svg>
+          新标签打开
+        </button>
+      </div>
+      <iframe class="ai-frame" id="aiFrame" title="智能体平台" src="about:blank"></iframe>
+    </section>
+  </main>
+</div>
+
+<!-- 事件弹窗 -->
+<div class="mask" id="evMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="evTitle">
+    <div class="modal-h">
+      <h3 id="evTitle">新建日程</h3><div class="grow"></div>
+      <button class="icon-btn" data-close="evMask" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-b">
+      <div class="field"><label>标题</label><input id="evName" maxlength="80" placeholder="例如：与吴总对齐 S1 里程碑" /></div>
+      <div class="field-row">
+        <div class="field"><label>日期</label><input id="evDate" type="date" /></div>
+        <div class="field"><label>标签</label>
+          <select id="evTag">
+            <option value="work">工作</option><option value="meet">会议</option>
+            <option value="person">个人</option><option value="study">学习</option><option value="other">其他</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>开始</label><input id="evStart" type="time" value="09:00" /></div>
+        <div class="field"><label>结束</label><input id="evEnd" type="time" value="10:00" /></div>
+      </div>
+      <div class="field"><label>备注</label><textarea id="evNote" maxlength="400" placeholder="可选"></textarea></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn ghost" id="evCancel" style="margin-right:auto;display:none"></button>
+      <button class="btn ghost" data-close="evMask">关闭</button>
+      <button class="btn primary" id="evSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 事务弹窗 -->
+<div class="mask" id="mtMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtTitle">
+    <div class="modal-h">
+      <h3 id="mtTitle">事务详情</h3><div class="grow"></div>
+      <button class="icon-btn" data-close="mtMask" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-b">
+      <div class="field"><label>标题</label><input id="mtName" maxlength="120" /></div>
+      <div class="field-row">
+        <div class="field"><label>状态</label>
+          <select id="mtStatus"><option value="todo">待办</option><option value="doing">进行中</option><option value="done">已完成</option><option value="canceled">已取消</option></select>
+        </div>
+        <div class="field"><label>优先级</label>
+          <select id="mtPri"><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>截止日</label><input id="mtDue" type="date" /></div>
+        <div class="field"><label>标签</label>
+          <select id="mtTag">
+            <option value="work">工作</option><option value="meet">会议</option>
+            <option value="person">个人</option><option value="study">学习</option><option value="other">其他</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>备注</label><textarea id="mtNote" maxlength="400"></textarea></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn ghost" id="mtCancel" style="color:var(--ink2)">取消这个计划</button>
+      <button class="btn ghost" id="mtDelete" style="color:#ff8a97">删除</button>
+      <div style="flex:1"></div>
+      <button class="btn ghost" data-close="mtMask">关闭</button>
+      <button class="btn primary" id="mtSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 一段话多条：批量确认（一段话里识别出多个时刻时走这里） -->
+<div class="mask" id="bdMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bdTitle">
+    <div class="modal-h">
+      <h3 id="bdTitle">识别到多条</h3><div class="grow"></div>
+      <button class="icon-btn" data-close="bdMask" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-b">
+      <div class="bd-hint" id="bdHint"></div>
+      <div id="bdList"></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn ghost" data-close="bdMask">取消</button>
+      <button class="btn primary" id="bdSave">按勾选加入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 录入历史：点开一条看它被拆成了几条安排 -->
+<div class="mask" id="hqMask">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="hqTitle">
+    <div class="modal-h">
+      <h3 id="hqTitle">录入历史</h3><div class="grow"></div>
+      <button class="icon-btn" data-close="hqMask" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-b">
+      <div class="bd-hint">点开任意一条，看这句话被拆成了几条安排、各自落在哪天哪一刻。划掉的是已经从日程/事务里删掉的。</div>
+      <div class="hq-list" id="hqList"></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn ghost" id="hqClear">清空历史</button>
+      <button class="btn primary" data-close="hqMask">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<!-- 账号面板：必须挂在 body 下、不能放进 .rail。
+     .rail 上有 backdrop-filter，会给后代建「backdrop root」并成为
+     position:fixed 的包含块 —— 面板放进 rail 里会定位错位、上半截还被抹成糊的。 -->
+<div class="acct-pop" id="acctPop" role="menu">
+  <div class="acct-hd">
+    <div class="acct-av anon" id="acctAv">?</div>
+    <div class="acct-id">
+      <b id="acctName">未登录</b>
+      <span id="acctEmail">—</span>
+    </div>
+  </div>
+  <div class="acct-row"><span>角色</span><em id="acctRole">—</em></div>
+  <div class="acct-row"><span>数据</span><em id="acctScope">本机匿名</em></div>
+  <div class="acct-sep"></div>
+  <button class="acct-item" id="acctLogin">登录智能体平台账号</button>
+  <button class="acct-item" id="acctSwitch">切换账号</button>
+  <button class="acct-item danger" id="acctLogout">退出登录</button>
+  <div class="acct-note">账号由智能体平台管理（新增、停用、改密码、角色都在平台侧）；
+    助手只认这里的登录态，不另建一套。
+    「称呼」是本机昵称，和账号不是一回事。</div>
+</div>
+
+<script>
+"use strict";
+/* ═══════════════════════════════════════════════════════════════════════════
+   数据层：localStorage 单键存储，无后端依赖。
+   结构：{ events:[…], matters:[…], seeded:bool, selected:string }
+   日期统一用本地时区的 YYYY-MM-DD 字符串，避免 UTC 偏移把日程挪一天。
+
+   键会跟着登录账号走（见下方「账号」段）：已登录是 qt.assistant.v2.<uuid>，
+   未登录是老的 qt.assistant.v1。KEY 因此是变量，不再是常量。
+   ═══════════════════════════════════════════════════════════════════════════ */
+var ANON_KEY = "qt.assistant.v1";   // 未登录时的本机匿名键（= 老版本用过的那个键）
+var KEY = ANON_KEY;                 // 登录成功后切到 qt.assistant.v2.<user.id>
+
+function pad(n){ return n < 10 ? "0" + n : "" + n; }
+function iso(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+function todayIso(){ return iso(new Date()); }
+function parseIso(s){ var p = (s||"").split("-"); return new Date(+p[0], (+p[1]||1)-1, +p[2]||1); }
+function addDays(s, n){ var d = parseIso(s); d.setDate(d.getDate()+n); return iso(d); }
+function diffDays(a, b){ return Math.round((parseIso(a) - parseIso(b)) / 86400000); }
+function uid(){ return Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+var TAGS = { work:"工作", meet:"会议", person:"个人", study:"学习", other:"其他" };
+var PRI  = { high:"高", mid:"中", low:"低" };
+var STATUS = { todo:"待办", doing:"进行中", done:"已完成", canceled:"已取消" };
+/* 本机昵称（问候语里的「孔总」）。它**不是账号名**——账号是智能体平台的邮箱，
+   在左下角头像面板里能看到、能切换。昵称只影响问候语，换电脑/换账号不会跟着走。 */
+var USER_NAME = "孔总";
+
+var S = load();
+
+function blankState(){
+  return { events: [], matters: [], inputs: [], seeded: false, selected: todayIso(), month: null };
+}
+function load(){
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (!raw) return blankState();
+    var o = JSON.parse(raw);
+    return Object.assign(blankState(), o);
+  } catch (e) { return blankState(); }
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast("本地存储写入失败：可能已满或被浏览器禁用"); }
+}
+
+/* 一次性清理旧版本的示例数据。
+   旧版首次打开会灌 9 条「示例」日程/事务，标题写得很像真实工作项（"拆 config.yaml
+   的 133 行改动"之类），但它们**没有任何出处**——放在个人台账里就是假数据，已废弃。
+   这里只删标题命中示例清单、且从未被标记来源的记录；用户自己加的一条不动，
+   并统一补上来源标记，之后每条记录都能回答「哪来的」。 */
+var DEMO_TITLES = [
+  "晨会 · 全线进度过一遍",
+  "对齐 S1 里程碑与验收口径",
+  "看一遍齐天换皮的实机效果",
+  "评审 docs/74 双卡实现",
+  "拆 config.yaml 的 133 行改动，按 hunk 提交",
+  "齐天深色 --card 提亮到 0.19 的视觉效果对比",
+  "把紧凑看板的逾期色与日程标签统一",
+  "确认个人助手客户端的部署端口与访问地址",
+  "梳理上下班通勤要看的 3 个指标"
+];
+function isDemo(x){ return !x.src && DEMO_TITLES.indexOf(x.title) >= 0; }
+function purgeDemo(){
+  var e0 = S.events.length, m0 = S.matters.length;
+  S.events  = S.events.filter(function(x){ return !isDemo(x); });
+  S.matters = S.matters.filter(function(x){ return !isDemo(x); });
+  var dropped = (e0 - S.events.length) + (m0 - S.matters.length);
+  // 补齐来源：老记录都是人手敲的，标 manual；以后新增的才可能是 voice
+  S.events.forEach(function(x){ if (!x.src) x.src = "manual"; });
+  S.matters.forEach(function(x){ if (!x.src) x.src = "manual"; });
+  S.seeded = false;
+  if (dropped) { save(); toast("已清除 " + dropped + " 条无出处的示例数据"); }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   渲染
+   ═══════════════════════════════════════════════════════════════════════════ */
+var VIEW_META = {
+  overview: ["今日总览", "Everything at a glance"],
+  agenda:   ["日程", "月历与当日议程"],
+  matters:  ["事务", "记录、推进、闭环"],
+  ai:       ["AI 助手", "智能体平台"],
+  intel:    ["情报", "趋势 · 重大消息 · 新闻披露"]
+};
+
+function nowHM(){ var d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+
+function greetWord(){
+  var h = new Date().getHours();
+  if (h < 6) return "夜深了";
+  if (h < 11) return "早上好";
+  if (h < 14) return "中午好";
+  if (h < 18) return "下午好";
+  return "晚上好";
+}
+
+function eventsOn(dateStr){
+  return S.events.filter(function(e){ return e.date === dateStr; })
+    .sort(function(a, b){ return (a.start || "").localeCompare(b.start || ""); });
+}
+
+/* 日程的两种终结方式，语义完全不同，不能混：
+     取消计划（status = "canceled"）—— 这事确实安排过，但黄了/延期/客户不来了。
+        记录留着、划掉、标「已取消」，不占时间、不参与冲突检测。可以恢复。
+     删除计划 —— 记错了/不想要了，物理删掉，历史里还能看到原文（refId 会变「已删」）。
+   老数据没有 status 字段，一律当有效。 */
+function evCanceled(e){ return !!(e && e.status === "canceled"); }
+
+/* 时间轴/日列表右上角的两个操作：取消（或恢复）+ 删除。
+   必须裹一层 .tl-acts：它才是 absolute + opacity:0 的载体，裸按钮会掉进文本流。 */
+function evActs(e){
+  var off = evCanceled(e);
+  return '<div class="tl-acts">' +
+    '<button class="tl-act" data-cancelev="' + e.id + '" title="' +
+      (off ? "恢复这次安排" : "计划取消了？留痕作废，不占时间、不算冲突") + '">' +
+      (off ? "恢复" : "取消") + '</button>' +
+    '<button class="tl-act danger" data-delev="' + e.id + '" title="记错了？彻底删掉这条记录">删除</button>' +
+  '</div>';
+}
+
+function mattersByStatus(st){
+  return S.matters.filter(function(m){ return m.status === st; })
+    .sort(function(a, b){
+      // 已完成列看「最近完成的」，其余列才看优先级和截止日
+      if (st === "done") return (b.doneAt || 0) - (a.doneAt || 0);
+      var pa = { high: 0, mid: 1, low: 2 }[a.pri], pb = { high: 0, mid: 1, low: 2 }[b.pri];
+      if (pa !== pb) return pa - pb;
+      return (a.due || "9999").localeCompare(b.due || "9999");
+    });
+}
+/* 已取消的计划不再「逾期」——它已经作废，不该天天红着催人 */
+function isOverdue(m){
+  return m.status !== "done" && m.status !== "canceled" && m.due && diffDays(m.due, todayIso()) < 0;
+}
+
+/* 完成时间：报「什么时候完成的」。
+   完成态不能复用截止日：一个延期到上周的事务今天点完成，用 due 会显示成
+   上周的日期，看起来像时间没刷新。doneAt 是勾选/保存那一刻的时间戳。 */
+function doneLabel(m){
+  if (!m.doneAt) return "已完成";
+  var d = new Date(m.doneAt);
+  var hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  var day = iso(d), today = todayIso();
+  if (day === today) return "完成于 " + hm;
+  if (day === addDays(today, -1)) return "完成于 昨天 " + hm;
+  return "完成于 " + day.slice(5) + " " + hm;
+}
+function dueLabel(m){
+  // 已取消的截止信息没有意义，卡片上已有独立的「已取消」标签，这里不再重复
+  if (m.status === "canceled") return "";
+  // done 必须排在 !m.due 之前：完成时间不依赖截止日是否存在
+  if (m.status === "done") return doneLabel(m);
+  if (!m.due) return "";
+  var d = diffDays(m.due, todayIso());
+  if (d < 0) return "逾期 " + (-d) + " 天";
+  if (d === 0) return "今天到期";
+  if (d === 1) return "明天到期";
+  if (d <= 7) return d + " 天后";
+  return m.due.slice(5) + " 截止";
+}
+function dueClass(m){
+  if (m.status === "done" || m.status === "canceled" || !m.due) return "";
+  var d = diffDays(m.due, todayIso());
+  return d < 0 ? "over" : (d <= 1 ? "soon" : "");
+}
+
+function matterCard(m){
+  var dl = dueLabel(m), dc = dueClass(m);
+  var off = m.status === "canceled";
+  return '<div class="matter' + ((m.status === "done" || off) ? " finished" : "") + (off ? " canceled" : "") + '" data-p="' + m.pri + '" data-id="' + m.id + '" role="button" tabindex="0">' +
+    '<button class="chk" data-toggle="' + m.id + '" aria-label="切换完成"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 13l4 4L19 7"/></svg></button>' +
+    '<div class="mt"><div class="h">' + esc(m.title) + '</div>' +
+      '<div class="m">' +
+        '<span class="tag ' + m.tag + '">' + TAGS[m.tag] + '</span>' +
+        (off ? '<span class="tag off">已取消</span>' : '') +
+        (dl ? '<span class="due ' + dc + '">' + dl + '</span>' : '') +
+        (m.note ? '<span>· ' + esc(m.note.slice(0, 18)) + '</span>' : '') +
+        // 来源标记：每条都要能回答「哪来的」（语音 / 手动）
+        '<span class="src ' + (m.src === "voice" ? "voice" : "manual") + '" title="录入方式">' +
+          (m.src === "voice" ? "语音" : "手动") + '</span>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function emptyBlock(text, sub){
+  return '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor">' +
+    '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>' +
+    '<div>' + esc(text) + '</div>' + (sub ? '<div class="sm">' + esc(sub) + '</div>' : '') + '</div>';
+}
+
+function renderOverview(){
+  var t = todayIso();
+  var evsAll = eventsOn(t);
+  var offN = evsAll.filter(evCanceled).length;
+  var evs = evsAll.filter(function(e){ return !evCanceled(e); });
+  var doing = S.matters.filter(function(m){ return m.status === "doing"; }).length;
+  var over = S.matters.filter(isOverdue).length;
+  var t0 = new Date(); t0.setHours(0,0,0,0);
+  var doneToday = S.matters.filter(function(m){
+    return m.status === "done" && m.doneAt && m.doneAt >= t0.getTime();
+  }).length;
+
+  document.getElementById("greet").innerHTML = greetWord() + "，<b>" + esc(USER_NAME) + "</b>";
+  var w = ["周日","周一","周二","周三","周四","周五","周六"][new Date().getDay()];
+  document.getElementById("subLine").textContent =
+    t + " · " + w + " · 今天有 " + evs.length + " 项日程" +
+    (offN ? "（" + offN + " 项已取消）" : "") + "，" + doing + " 项事务在推进";
+
+  document.getElementById("s1").innerHTML = evs.length + "<em>项</em>";
+  document.getElementById("s2").innerHTML = doing + "<em>项</em>";
+  document.getElementById("s3").innerHTML = over + "<em>项</em>";
+  document.getElementById("doneCnt").textContent = doneToday;
+
+  var tl = document.getElementById("timeline");
+  document.getElementById("tlCount").textContent =
+    evsAll.length ? evsAll.length + " 项" + (offN ? "（" + offN + " 取消）" : "") : "空";
+  if (!evsAll.length) {
+    tl.innerHTML = emptyBlock("今天还没有日程", "到「日程」页点 + 新建一条");
+  } else {
+    var hm = nowHM();
+    tl.innerHTML = evsAll.map(function(e){
+      var off = evCanceled(e);
+      var live = !off && !e.done && e.start <= hm && (e.end || "23:59") >= hm;
+      return '<div class="tl-item ' + ((off || e.done) ? "done" : (live ? "live" : "")) + '" data-evid="' + e.id + '">' +
+        '<div class="tl-time">' + esc(e.start || "--:--") + '</div>' +
+        '<div class="tl-body"><div class="tl-title">' + esc(e.title) +
+          '<span class="tag ' + e.tag + '">' + TAGS[e.tag] + '</span>' +
+          (off ? '<span class="tag off">已取消</span>' : '') +
+          (live ? '<span class="tag work" style="background:rgba(255,45,70,.2)">进行中</span>' : '') +
+          '<span class="src ' + (e.src === "voice" ? "voice" : "manual") + '" title="录入方式">' +
+            (e.src === "voice" ? "语音" : "手动") + '</span>' +
+        '</div>' +
+        evActs(e) +
+        (e.note ? '<div class="tl-note">' + esc(e.note) + '</div>' : '') +
+        '</div></div>';
+    }).join("");
+  }
+
+  var recent = S.matters.slice().sort(function(a, b){ return (b.created||0) - (a.created||0); }).slice(0, 4);
+  document.getElementById("recentMatters").innerHTML = recent.length
+    ? recent.map(matterCard).join("")
+    : emptyBlock("还没有事务记录", "用上面的快捷记录建一条");
+
+  // 最近完成的在前：数组顺序是「最近创建的」，拿它截前 4 条会漏掉刚点完的老事务
+  var done = S.matters.filter(function(m){ return m.status === "done"; })
+    .sort(function(a, b){ return (b.doneAt || 0) - (a.doneAt || 0); })
+    .slice(0, 4);
+  document.getElementById("doneList").innerHTML = done.length
+    ? done.map(matterCard).join("")
+    : emptyBlock("还没有完成的事务", "");
+}
+
+function renderCalendar(){
+  var base = S.month ? parseIso(S.month + "-01") : new Date();
+  base.setDate(1);
+  var y = base.getFullYear(), m = base.getMonth();
+  document.getElementById("calMon").textContent = y + " / " + pad(m+1);
+
+  var first = new Date(y, m, 1);
+  var lead = (first.getDay() + 6) % 7;            // 周一为首列
+  var start = new Date(y, m, 1 - lead);
+  var t = todayIso(), cells = [];
+
+  for (var i = 0; i < 42; i++) {
+    var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    var ds = iso(d), out = d.getMonth() !== m;
+    var evs = eventsOn(ds).filter(function(e){ return !evCanceled(e); });
+    var dots = evs.slice(0, 3).map(function(e, idx){
+      return '<i class="' + (e.tag === "person" || e.tag === "study" ? "b" : "") + '"></i>';
+    }).join("");
+    cells.push('<button class="day' + (out ? " out" : "") + (ds === t ? " today" : "") +
+      (ds === S.selected ? " sel" : "") + '" data-day="' + ds + '">' +
+      '<span>' + d.getDate() + '</span>' +
+      (dots ? '<span class="dots">' + dots + '</span>' : '') +
+      '</button>');
+  }
+  document.getElementById("calGrid").innerHTML = cells.join("");
+
+  var sd = parseIso(S.selected);
+  document.getElementById("dayNum").textContent = pad(sd.getMonth()+1) + "/" + pad(sd.getDate());
+  var wk = ["周日","周一","周二","周三","周四","周五","周六"][sd.getDay()];
+  var rel = diffDays(S.selected, todayIso());
+  document.getElementById("dayWeek").textContent = wk + (rel === 0 ? " · 今天" : rel === 1 ? " · 明天" : rel === -1 ? " · 昨天" : "");
+
+  var list = document.getElementById("dayList");
+  var evs2 = eventsOn(S.selected);
+  list.innerHTML = evs2.length
+    ? evs2.map(function(e){
+        var off = evCanceled(e);
+        return '<div class="tl-item ' + ((off || e.done) ? "done" : "") + '" data-evid="' + e.id + '">' +
+          '<div class="tl-time">' + esc(e.start || "--:--") + '</div>' +
+          '<div class="tl-body"><div class="tl-title">' + esc(e.title) +
+          '<span class="tag ' + e.tag + '">' + TAGS[e.tag] + '</span>' +
+          (off ? '<span class="tag off">已取消</span>' : '') +
+          '</div>' +
+          evActs(e) +
+          (e.note ? '<div class="tl-note">' + esc(e.note) + '</div>' : '') +
+          '<div class="sub" style="font-size:11px;margin-top:2px">' + esc(e.start||"") + " – " + (crossesDay(e) ? "次日 " : "") + esc(e.end||"") + '</div>' +
+          '</div></div>';
+      }).join("")
+    : emptyBlock("这天没有安排", "点右上角 + 新建");
+
+  // 接下来 7 天（不含今天）：填满日历下方的空间，也是真的有用。
+  var groups = [];
+  for (var k = 1; k <= 7; k++) {
+    var ds2 = addDays(t, k);
+    var es2 = eventsOn(ds2);
+    if (es2.length) groups.push({ ds: ds2, es: es2 });
+  }
+  var upTotal = groups.reduce(function(n, g){ return n + g.es.length; }, 0);
+  document.getElementById("upCnt").textContent = upTotal ? upTotal + " 项" : "空";
+  document.getElementById("upcoming").innerHTML = groups.length ? groups.map(function(g){
+    var d2 = parseIso(g.ds);
+    var w2 = ["周日","周一","周二","周三","周四","周五","周六"][d2.getDay()];
+    return '<div style="margin-bottom:11px">' +
+      '<div class="sub" style="font-size:11.5px;color:var(--ink3);margin:0 0 3px">' +
+        (d2.getMonth()+1) + " 月 " + d2.getDate() + " 日 · " + w2 + '</div>' +
+      g.es.map(function(e){
+        return '<div class="tl-item" data-evid="' + e.id + '" style="padding:5px 0">' +
+          '<div class="tl-time">' + esc(e.start || "--:--") + '</div>' +
+          '<div class="tl-body"><div class="tl-title" style="font-size:13px">' + esc(e.title) +
+            '<span class="tag ' + e.tag + '">' + TAGS[e.tag] + '</span>' +
+          '</div></div></div>';
+      }).join("") +
+    '</div>';
+  }).join("") : emptyBlock("未来 7 天没有安排", "难得清静，也可以现在就排一条");
+}
+
+function renderMatters(){
+  var q = (document.getElementById("mSearch").value || "").trim().toLowerCase();
+  var f = document.querySelector("#mFilter .on").dataset.f;
+  var t = todayIso();
+
+  function pass(m){
+    if (q && (m.title + " " + (m.note||"") + " " + TAGS[m.tag]).toLowerCase().indexOf(q) < 0) return false;
+    // 已取消只在「全部」里露出：它既不逾期、也不该混进今日/本周的待办清单
+    if (m.status === "canceled") return f === "all";
+    if (m.status === "done") return f === "all" || f === "week";
+    if (f === "overdue") return !!m.due && diffDays(m.due, t) < 0;
+    if (f === "today") return m.due === t;
+    if (f === "week") return !!m.due && diffDays(m.due, t) <= 7;
+    return true;
+  }
+
+  ["todo","doing","done","canceled"].forEach(function(st){
+    var arr = mattersByStatus(st).filter(pass);
+    var el = document.getElementById("col-" + st);
+    if (!el) return;
+    el.innerHTML = arr.length
+      ? arr.map(matterCard).join("")
+      : emptyBlock(st === "todo" ? "没有待办" : st === "doing" ? "没有进行中"
+                 : st === "done" ? "还没有完成" : "没有取消的计划", "");
+    document.getElementById("n-" + st).textContent = arr.length;
+  });
+}
+
+function renderAll(){
+  renderOverview();
+  renderCalendar();
+  renderMatters();
+  renderHistCount();
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   一句话录入：自然语言 → 结构化字段（时间 / 优先级 / 标签）
+   原则：只认**确定的**东西，解析不出来就原样当标题，绝不猜、不改写语义。
+   ═══════════════════════════════════════════════════════════════════════════ */
+var WEEK_CN = { "一":1, "二":2, "三":3, "四":4, "五":5, "六":6, "日":0, "天":0 };
+
+/* ── 中文数字 ──────────────────────────────────────────────────────────
+   语音口述几乎不会说「10点」，说的是「十点」「三点半」「九点一刻」。
+   只认「X点 / X点半 / X点一刻 / X点Y分」这几种形态，其余一概不猜。 */
+var AP_CN = "凌晨|清晨|早上|早晨|上午|中午|下午|晚上|傍晚";
+var CN_NUM = { "零":0, "〇":0, "一":1, "二":2, "两":2, "三":3, "四":4, "五":5, "六":6, "七":7, "八":8, "九":9, "十":10 };
+var NUM_SRC = "\\d{1,2}|[零〇一二两三四五六七八九十]{1,3}";
+
+function cn2num(s){
+  if (s == null) return null;
+  s = String(s).trim();
+  if (/^\d+$/.test(s)) return +s;
+  var m = s.match(/^([一二两三四五六七八九])?十([一二三四五六七八九])?$/);
+  if (m) return (m[1] ? CN_NUM[m[1]] : 1) * 10 + (m[2] ? CN_NUM[m[2]] : 0);
+  if (s.length === 1 && CN_NUM[s] != null) return CN_NUM[s];
+  return null;
+}
+function cnMin(s){
+  if (!s) return 0;
+  if (s === "半" || s === "二刻") return 30;
+  if (s === "一刻") return 15;
+  if (s === "三刻") return 45;
+  var m = String(s).match(/^(\d{1,2})分?$/);
+  if (m) return +m[1];
+  var c = String(s).match(/^([零〇一二两三四五六七八九十]{1,3})分$/);
+  return c ? (cn2num(c[1]) || 0) : 0;
+}
+
+/* 「明早/明晚」先展开成「明天早上」，后面所有正则都不用为此特判 */
+function normText(s){
+  return String(s == null ? "" : s)
+    .replace(/明早|明晨/g, "明天早上")
+    .replace(/明晚/g, "明天晚上")
+    .replace(/明下午/g, "明天下午")
+    .replace(/明上午/g, "明天上午")
+    .replace(/明中午/g, "明天中午");
+}
+
+/* 本周一。中文的「下周三」以周一起算，不是「今天 +7 再加偏移」——
+   周四说「下周三」是下周三（12-02），不是下下周三；说「下周日」是 12-06 而不是本周日。 */
+function weekStartIso(t){
+  var cur = parseIso(t).getDay();          // 0=周日
+  return addDays(t, -((cur + 6) % 7));
+}
+function dowOff(want){ return want === 0 ? 7 : want; }   // 周日算第 7 天
+
+
+/* 把识别到的时间词从标题里剥掉，避免标题变成「明天下午3点开会」这种冗余。
+   注意两种语义要分开：
+   - stripWhenRaw() 纯剥离，可能为空 —— 用来判断「这句话是否只剩日期词」
+   - stripWhen()    剥完为空就退回原文 —— 用来产出**标题**，绝不产出空标题 */
+var TIME_RANGE_STRIP = new RegExp(
+  "(?:" + AP_CN + ")?\\s*(?:" + NUM_SRC + ")\\s*[点時时](?:半|一刻|三刻|二刻|\\d{1,2}分)?" +
+  "\\s*[-~—到至]\\s*(?:" + AP_CN + ")?\\s*(?:" + NUM_SRC + ")\\s*[点時时](?:半|一刻|三刻|二刻|\\d{1,2}分)?", "g");
+var TIME_STRIP = new RegExp("(?:" + AP_CN + ")?\\s*(" + NUM_SRC + ")\\s*[点時时](半|一刻|三刻|二刻|\\d{1,2}分?)?", "g");
+
+function stripWhenRaw(s){
+  return normText(s)
+    .replace(/今天|今日|明天|明日|后天|大后天/g, "")
+    .replace(/(?:下个?月(?:底|末)|月底|月末)/g, "")
+    .replace(/(?:下|这|本)?周末/g, "")
+    .replace(/(?:下下|下|这|本)?(?:周|星期)[一二三四五六日天]/g, "")
+    .replace(/\d{4}\s*年/g, "")
+    .replace(/\d{4}[-\/]\d{1,2}[-\/]\d{1,2}\s*(?:之?前|以前)?/g, "")
+    .replace(/\d{1,2}月\d{1,2}[日号]\s*(?:之?前|以前)?/g, "")
+    .replace(/(?<![\d月])\d{1,2}[日号]\s*(?:之?前|以前)?/g, "")
+    .replace(/\d{1,2}(?:[:：]\d{2})?\s*(?:am|pm)/gi, "")
+    .replace(/\d{1,2}[:：]\d{2}\s*[-~到至]\s*\d{1,2}[:：]\d{2}/g, "")
+    .replace(TIME_RANGE_STRIP, "")     // 中文区间整体先删，否则中间那个「到」会留在标题里
+    .replace(TIME_STRIP, function(all, num, min){
+      // 与 spuriousPoint 同一判据：「有一点问题」里的「一点」不能从标题里删掉
+      if (/^\d+$/.test(num)) return "";
+      if (cn2num(num) === 1 && !min && !new RegExp("^\\s*(?:" + AP_CN + ")").test(all)) return all;
+      return "";
+    })
+    .replace(/\d{1,2}[:：]\d{2}/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s，,、。;；:：-]+|[\s，,、。;；:：-]+$/g, "");
+}
+function stripWhen(s){
+  var out = stripWhenRaw(s);
+  return out || s;
+}
+
+/* 「X点前 / X日前 / X月X日前」是**截止**，不是开始时间。
+   这类句子应该进事务并带上 due，不该占一个时间块。 */
+var DEADLINE_RE = new RegExp(
+  "(?:(?:" + NUM_SRC + ")\\s*[点時时](?:半|一刻|三刻|二刻|\\d{1,2}分?)?" +
+  "|\\d{1,2}[:：]\\d{2}" +
+  "|(?:" + NUM_SRC + ")\\s*[日号]" +
+  "|\\d{1,2}月\\d{1,2}[日号]" +
+  "|\\d{4}[-\\/]\\d{1,2}[-\\/]\\d{1,2})\\s*(?:之?前|以前)");
+function isDeadline(s){ return DEADLINE_RE.test(s); }
+
+/* 段内第一个「时间或日期」表达式的起点：用来判断「前」到底修饰谁。
+   「下午3点复盘，11月30日前交材料」里的「前」修饰的是 11月30日，不是下午3点，
+   所以这一段不能整段当成截止。 */
+function firstTimeLikePos(s){
+  var cands = [], m;
+  [
+    new RegExp("(?:" + AP_CN + ")?\\s*(?:" + NUM_SRC + ")\\s*[点時时]", "g"),
+    /\d{1,2}[:：]\d{2}/g,
+    /\d{4}[-\/]\d{1,2}[-\/]\d{1,2}|\d{1,2}月\d{1,2}[日号]|(?<![\d月])\d{1,2}[日号]/g,
+  ].forEach(function(re){
+    while ((m = re.exec(s))) cands.push(m.index);
+  });
+  return cands.length ? Math.min.apply(null, cands) : -1;
+}
+function isPureDeadline(s){
+  if (!DEADLINE_RE.test(s)) return false;
+  var p0 = firstTimeLikePos(s);
+  return p0 < 0 || s.search(DEADLINE_RE) <= p0;
+}
+
+function isPM(ap){ return ap === "下午" || ap === "晚上" || ap === "傍晚" || ap === "中午"; }
+
+/* 「下午2点到4点」这种纯中文区间：冒号区间正则认不出来，单条路径会丢掉结束时间 */
+function cnRange(s){
+  var re = new RegExp("(" + AP_CN + ")?\\s*(" + NUM_SRC + ")\\s*[点時时](半|一刻|三刻|二刻|\\d{1,2}分)?" +
+    "\\s*[-~—到至]\\s*(" + AP_CN + ")?\\s*(" + NUM_SRC + ")\\s*[点時时](半|一刻|三刻|二刻|\\d{1,2}分)?");
+  var m = s.match(re);
+  if (!m) return null;
+  var h1 = cn2num(m[2]), h2 = cn2num(m[5]);
+  if (h1 == null || h2 == null || h1 > 23 || h2 > 23) return null;
+  if (isPM(m[1]) && h1 < 12) h1 += 12;
+  if (isPM(m[4]) && h2 < 12) h2 += 12;
+  else if (!m[4] && h1 >= 12 && h2 < 12 && h2 + 12 > h1) h2 += 12;   // 「下午2点到4点」的 4 点也是下午
+  return { h1: h1, m1: cnMin(m[3]), h2: h2, m2: cnMin(m[6]) };
+}
+
+function parseQuick(text){
+  var raw = (text || "").trim();
+  var out = { title: raw, date: null, start: null, end: null, pri: "mid", tag: "work", hasTime: false, due: null };
+  if (!raw) return out;
+  var t = todayIso(), s = normText(raw), d = null;
+
+  // 相对日
+  if (/大后天/.test(s)) d = addDays(t, 3);
+  else if (/后天/.test(s)) d = addDays(t, 2);
+  else if (/明天|明日/.test(s)) d = addDays(t, 1);
+  else if (/今天|今日/.test(s)) d = t;
+  else if (/下个?月(?:底|末)/.test(s)) {
+    var b1 = parseIso(t);
+    d = iso(new Date(b1.getFullYear(), b1.getMonth() + 2, 0));   // 下个月最后一天
+  }
+  else if (/月底|月末/.test(s)) {
+    var b2 = parseIso(t);
+    d = iso(new Date(b2.getFullYear(), b2.getMonth() + 1, 0));   // 本月最后一天
+  }
+  else {
+    var we = s.match(/(下|这|本)?周末/);
+    var w = s.match(/(下下|下|这|本)?(?:周|星期)([一二三四五六日天])/);
+    if (we) {
+      var cur0 = parseIso(t).getDay();
+      var toSat = (6 - cur0 + 7) % 7;        // 下一个周六（今天就是周六则为 0）
+      if (we[1] === "下") toSat += 7;
+      d = addDays(t, toSat);
+    } else if (w) {
+      var want = WEEK_CN[w[2]], pre = w[1] || "";
+      if (pre === "下" || pre === "下下") {
+        d = addDays(weekStartIso(t), (pre === "下下" ? 14 : 7) + dowOff(want) - 1);
+      } else if (pre === "这" || pre === "本") {
+        d = addDays(weekStartIso(t), dowOff(want) - 1);
+      } else {
+        // 不带前缀：取最近的那个（含今天），周一已过就顺延到下周
+        var cur = parseIso(t).getDay();
+        d = addDays(t, (want - cur + 7) % 7);
+      }
+    }
+  }
+  // 绝对日：年-月-日 / M月D日 / 只有 D号
+  if (!d) {
+    var a1 = s.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    var a2 = s.match(/(\d{1,2})月(\d{1,2})[日号]/);
+    var a3 = s.match(/(?<![\d月])(\d{1,2})[日号]/);
+    if (a1) d = a1[1] + "-" + pad(+a1[2]) + "-" + pad(+a1[3]);
+    else if (a2) d = parseIso(t).getFullYear() + "-" + pad(+a2[1]) + "-" + pad(+a2[2]);
+    else if (a3) {
+      var now = parseIso(t);
+      d = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(+a3[1]);
+    }
+  }
+  if (d) out.date = d;
+
+  // 时刻：冒号区间 → 中文区间 → 单点
+  var rg = s.match(/(\d{1,2})[:：](\d{2})\s*[-~到至]\s*(\d{1,2})[:：](\d{2})/);
+  var cr = rg ? null : cnRange(s);
+  if (rg) {
+    out.start = pad(+rg[1]) + ":" + rg[2];
+    out.end   = pad(+rg[3]) + ":" + rg[4];
+    out.hasTime = true;
+  } else if (cr) {
+    out.start = pad(cr.h1) + ":" + pad(cr.m1);
+    out.end   = pad(cr.h2) + ":" + pad(cr.m2);
+    out.hasTime = true;
+  } else {
+    var hh = null, mm = 0;
+    var tm = s.match(/(\d{1,2})[:：](\d{2})/);
+    var ap12 = s.match(/(\d{1,2})(?:[:：](\d{2}))?\s*(am|pm)/i);
+    if (ap12) {
+      hh = +ap12[1]; mm = ap12[2] ? +ap12[2] : 0;
+      if (/pm/i.test(ap12[3]) && hh < 12) hh += 12;
+      else if (/am/i.test(ap12[3]) && hh === 12) hh = 0;
+    }
+    else if (tm) { hh = +tm[1]; mm = +tm[2]; }
+    else {
+      var mk = findTimeMarks(s)[0];
+      if (mk) { hh = mk.hh; mm = mk.mm; }
+    }
+    if (hh !== null && hh >= 0 && hh < 24) {
+      out.start = pad(hh) + ":" + pad(mm);
+      var endMin = hh * 60 + mm + 60;
+      out.end = endMin >= 1440 ? "00:00" : fromMin(endMin);   // 23 点后跨到次日
+      out.hasTime = true;
+    }
+  }
+
+  // 优先级 / 标签
+  if (/紧急|加急|马上|立刻|最高优|优先处理/.test(s)) out.pri = "high";
+  else if (/不急|有空再说|闲时|低优/.test(s)) out.pri = "low";
+  if (/会|评审|对齐|讨论|沟通|面谈|例会|汇报|交流|洽谈|拜访|接待/.test(s)) out.tag = "meet";
+  else if (/学习|看书|课程|论文|研究/.test(s)) out.tag = "study";
+  else if (/买|取|寄|体检|锻炼|家人|孩子|个人/.test(s)) out.tag = "person";
+
+  // 截止语义：不占时间块，进事务并带上 due；标题保留原文，「前」不能被剥掉
+  if (isPureDeadline(s)) {
+    out.hasTime = false;
+    out.start = null;
+    out.end = null;
+    out.due = out.date || todayIso();
+    out.title = raw;
+    return out;
+  }
+
+  out.title = stripWhen(raw);
+  return out;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   一段话里的多件事：按「时间锚点」切段，每段独立解析
+   例：早上10点客户到公司交流，11点会议室交流，12点午餐，14点看产线，17点送客户到宾馆
+   → 5 条日程；结束时间默认 +1h，但下一条若在 1h 内开始，就收到下一条的开始
+   只有 1 个锚点时返回 null，老的单条路径完全不变
+   ═══════════════════════════════════════════════════════════════════════════ */
+var TIME_A = new RegExp("(?:" + AP_CN + ")?\\s*(" + NUM_SRC + ")\\s*[点時时](半|一刻|三刻|二刻|\\d{1,2}分?)?", "g");
+var TIME_B = /(\d{1,2})[:：](\d{2})/g;
+var TIME_C = /(\d{1,2})(?:[:：](\d{2}))?\s*(am|pm)/gi;
+
+function toMin(hm){ var p = (hm || "0:0").split(":"); return (+p[0]) * 60 + (+p[1] || 0); }
+function fromMin(n){
+  if (n < 0) n = 0;
+  if (n > 1439) n = 1439;
+  return pad(Math.floor(n / 60)) + ":" + pad(n % 60);
+}
+/* 时间是否跨天（23:00 → 00:00） */
+function crossesDay(e){ return !!(e.start && e.end && e.end < e.start); }
+
+/* 两个时间块是否重叠。跨天按 +24h 归一；首尾相接（11:00 结束 / 11:00 开始）不算重叠。 */
+function overlapHM(s1, e1, s2, e2){
+  var a = toMin(s1), b = toMin(e1), c = toMin(s2), d = toMin(e2);
+  if (b <= a) b += 1440;
+  if (d <= c) d += 1440;
+  return a < d && c < b;
+}
+
+/* 与已有日程是否时间重叠。已取消的安排不占时间，也就谈不上冲突。 */
+function clashesWithEvents(date, start, end, skipId){
+  if (!start || !end) return false;
+  return S.events.some(function(e){
+    if (e.id === skipId || e.date !== date || !e.start || !e.end || evCanceled(e)) return false;
+    return overlapHM(start, end, e.start, e.end);
+  });
+}
+
+/* 「有点问题」「三点意见」里的「点」是量词，不是钟点。
+   判据：中文数字 + 点、数值是 1、没有分钟后缀（半/一刻/X分）、也没有时段前缀。 */
+function spuriousPoint(m){
+  if (/^\d+$/.test(m[1])) return false;
+  if (cn2num(m[1]) !== 1) return false;
+  if (m[2]) return false;
+  return !new RegExp("^\\s*(?:" + AP_CN + ")").test(m[0]);
+}
+
+/* 扫出所有时间锚点（「早上10点」「十点半」「14:20」），按出现位置排序、去重叠 */
+function findTimeMarks(s){
+  var out = [], m;
+  TIME_A.lastIndex = 0;
+  while ((m = TIME_A.exec(s))) {
+    if (spuriousPoint(m)) continue;
+    var hh = cn2num(m[1]);
+    if (hh == null || hh > 23) continue;
+    var mm = cnMin(m[2]);
+    var apm = m[0].match(new RegExp("^\\s*(" + AP_CN + ")"));
+    var ap = apm ? apm[1] : "";
+    if ((ap === "下午" || ap === "晚上" || ap === "傍晚" || ap === "中午") && hh < 12) hh += 12;
+    out.push({ start: m.index, end: m.index + m[0].length, hh: hh, mm: mm });
+  }
+  TIME_B.lastIndex = 0;
+  while ((m = TIME_B.exec(s))) {
+    var h2 = +m[1], m2 = +m[2];
+    if (h2 > 23 || m2 > 59) continue;
+    out.push({ start: m.index, end: m.index + m[0].length, hh: h2, mm: m2 });
+  }
+  TIME_C.lastIndex = 0;
+  while ((m = TIME_C.exec(s))) {
+    var h3 = +m[1], m3 = m[2] ? +m[2] : 0;
+    if (h3 > 23 || m3 > 59) continue;
+    if (/pm/i.test(m[3]) && h3 < 12) h3 += 12;
+    else if (/am/i.test(m[3]) && h3 === 12) h3 = 0;
+    out.push({ start: m.index, end: m.index + m[0].length, hh: h3, mm: m3 });
+  }
+  // 同一位置保留覆盖更长的那个：「2:30pm」不能被「2:30」抢走
+  out.sort(function(a, b){ return a.start - b.start || b.end - a.end; });
+  var ded = [];
+  out.forEach(function(x){
+    var last = ded[ded.length - 1];
+    if (last && x.start < last.end) return;    // 与上一个重叠，丢弃
+    ded.push(x);
+  });
+  return ded;
+}
+
+/* 日期词位置：只用来切段（判断它属于哪一段），不参与时间解析 */
+var DATE_TERM = /大后天|后天|明天|明日|今天|今日|下个?月(?:底|末)|月底|月末|(?:下|这|本)?周末|(?:下下|下|这|本)?(?:周|星期)[一二三四五六日天]|\d{4}[-\/]\d{1,2}[-\/]\d{1,2}|\d{1,2}月\d{1,2}[日号]|(?<![\d月])\d{1,2}[日号]/g;
+function dateTermMarks(s){
+  var out = [], m;
+  DATE_TERM.lastIndex = 0;
+  while ((m = DATE_TERM.exec(s))) out.push({ start: m.index, end: m.index + m[0].length });
+  return out;
+}
+
+/* 截止表达式的所有位置（「11月30日前」「10点前」） */
+function deadlineMarks(s){
+  var out = [], m, re = new RegExp(DEADLINE_RE.source, "g");
+  while ((m = re.exec(s))) {
+    out.push({ start: m.index, end: m.index + m[0].length });
+    if (!m[0].length) re.lastIndex++;
+  }
+  return out;
+}
+
+/* 只说了时段、没给具体时刻的位置（「下午带他看现场」里的「下午」）。
+   「下午3点」这种是时刻前缀，TIME_A 已经吃掉了，不能再当独立锚点，
+   否则一句话会被切成「下午」+「3点」两段。 */
+var PERIOD_RE = new RegExp(AP_CN, "g");
+function periodMarks(s){
+  var out = [], m, after;
+  PERIOD_RE.lastIndex = 0;
+  while ((m = PERIOD_RE.exec(s))) {
+    after = s.slice(m.index + m[0].length);
+    if (new RegExp("^\\s*(?:" + NUM_SRC + ")\\s*[点時时]").test(after)) continue;
+    out.push({ start: m.index, end: m.index + m[0].length, period: m[0] });
+  }
+  return out;
+}
+
+/* 按锚点切段；「15:00-16:30」会被识别成 2 个锚点，这里合并回 1 条 */
+function splitByTime(s){
+  var marks = findTimeMarks(s);
+  if (!marks.length) return null;
+  var anchors = [];
+  marks.forEach(function(mk){
+    var prev = anchors[anchors.length - 1];
+    if (prev && /^\s*[-~—到至]\s*$/.test(s.slice(prev.end, mk.start))) {
+      // 「下午2点到4点」的第二个 4 点也是下午：继承前一个锚点的半天语境
+      var eh = mk.hh;
+      if (prev.hh >= 12 && eh < 12 && eh + 12 > prev.hh) eh += 12;
+      prev.rangeEnd = { hh: eh, mm: mk.mm };
+      prev.end = mk.end;
+      return;
+    }
+    anchors.push({ start: mk.start, end: mk.end, hh: mk.hh, mm: mk.mm, rangeEnd: null });
+  });
+  if (!anchors.length) return null;
+  // 只有时段没有时刻的（「下午带他到项目现场」）也是锚点，否则它会被并进上一条，
+  // 「12点接待他，下午带他看现场」就成了一条，里面塞两件事。
+  periodMarks(s).forEach(function(p){
+    if (anchors.some(function(a){ return p.start >= a.start && p.start < a.end; })) return;
+    anchors.push({ start: p.start, end: p.end, hh: null, mm: 0, rangeEnd: null, period: p.period });
+  });
+  anchors.sort(function(a, b){ return a.start - b.start; });
+  // 日期词（「…，后天下午3点」里的「后天」）属于**下一段**。
+  // 它物理上落在上一段的尾巴里，不搬过去的话，上一段会用自己的日期把下一段一起拽走。
+  var dts = dateTermMarks(s);
+  anchors.forEach(function(a, i){
+    a.segStart = a.start;
+    if (!i) return;
+    var prevEnd = anchors[i - 1].end;
+    var dm = dts.filter(function(d){ return d.start >= prevEnd && d.end <= a.start; });
+    if (dm.length) a.segStart = dm[0].start;
+  });
+  var head = s.slice(0, anchors[0].start).replace(/[\s，,、。;；:：]+$/, "").trim();
+  // 单个锚点一律走单条路径。否则「订3点水」「争取10点前搞定」会被切成「事务 + 日程」两条
+  if (anchors.length < 2) return null;
+  var dls = deadlineMarks(s), segs = [];
+  anchors.forEach(function(a, i){
+    var stop = i + 1 < anchors.length ? anchors[i + 1].segStart : s.length;
+    var anchorHM = a.hh == null ? null : fromMin(a.hh * 60 + a.mm);
+    var anchorEnd = a.rangeEnd ? fromMin(a.rangeEnd.hh * 60 + a.rangeEnd.mm) : null;
+    var from = a.segStart, first = true;
+    // 段内若还有「X前」，从它那里再切一刀：前面是日程，后面是截止待办。
+    // 不切的话「下午3点复盘，11月30日前交材料」会整段被当成截止，日程直接丢。
+    dls.forEach(function(d){
+      if (d.start <= from || d.end > stop) return;
+      var head = s.slice(from, d.start).replace(/[\s，,、。;；:：]+$/, "").trim();
+      if (!head) return;
+      segs.push({ text: head, start: first ? anchorHM : null, rangeEnd: first ? anchorEnd : null,
+                  period: first ? (a.period || "") : "" });
+      first = false;
+      from = d.start;
+    });
+    var tail = s.slice(from, stop).replace(/[\s，,、。;；:：]+$/, "").trim();
+    if (tail) segs.push({ text: tail, start: first ? anchorHM : null, rangeEnd: first ? anchorEnd : null,
+                          period: first ? (a.period || "") : "" });
+  });
+  return { segments: segs, head: head };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   指代消解：把「他/她/对方/这个/那个」换回同一句里出现过的实体。
+
+   为什么必须做：一条子任务脱离原句之后，「接待他」「带他到现场」就没法跟进了 ——
+   一周后打开待办，没人知道「他」是谁。
+   为什么做得这么别扭：中文人名靠正则认不准。所以只认三种明确形态，而且只在
+   **候选唯一**时才动手；多候选或找不到就原样留着。认错比不认更糟 ——
+   把「他」换成错的人名，是往用户台账里写假信息。
+   ═══════════════════════════════════════════════════════════════════════════ */
+var ROLE_PREFIX = "客户|同事|领导|老板|朋友|老师|甲方|乙方|供应商|司机|用户|对方|总经理|董事长";
+var NAME_RE = new RegExp(
+  "(?:" + ROLE_PREFIX + ")([\\u4e00-\\u9fa5]{2,3})(?=来|到|去|说|讲|带|和|跟|与|一起|那边|这边|，|,|、|。|$)", "g");
+/* 「张总」「李经理」这类：姓 + 职务，但要排除「副总」「老总」「总监」 */
+var TITLE_RE = /([\u4e00-\u9fa5])(总|经理|主任|董|老师|工)(?=来|到|说|讲|带|和|跟|与|一起|，|,|、|。|$)/g;
+/* 裸人名：「王东升来公司」没写称谓，也得认出来 —— 用户说「至少看到关键信息」。
+   靠姓氏表 + 后面必须跟动作/断点收窄，再拿黑名单挡掉「马上到」「高铁到」这类。
+   认错的风险仍在，所以只在**全句唯一候选**时才用它替换。 */
+var XING = "王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤";
+var BARE_NAME = new RegExp("([" + XING + "])([\\u4e00-\\u9fa5]{1,2})(?=来|到|去|说|讲|带|和|跟|与|一起|那边|这边|，|,|、|。|$)", "g");
+var FAKE_NAME = /^(?:马上|高铁|高兴|高级|高处|上海|上学|上课|下班|上班|白天|白云|黄金|黄色|石头|方向|方便|刚好|正好|第一|一定|万一|千万|好好|大小|常常|时间|地方|东西|后来|上课|马虎|江湖|孙子|曾经|何时|向往|段落|叶子|程度|苏醒|魏然)$/;
+/* 「（XX）项目/方案」这类事物。前缀必须是句读、开头，或一个明确的动词 ——
+   从「谈新龙湖项目」里取「新龙湖项目」，但不会从「带他到项目现场」里取半句话。 */
+var THING_RE = new RegExp(
+  "(?:^|[，,、。；;：:\\s]|商谈|讨论|谈谈|对接|跟进|推进|落实|处理|确认|关于|谈|做)" +
+  "([\\u4e00-\\u9fa5]{2,10}?(?:项目|方案|合同|报价|需求|报告|计划|会议))", "g");
+var VERB_PREFIX = /^(?:商谈|讨论|谈谈|聊|谈|对接|跟进|推进|落实|处理|确认|研究|评估|看看|看|做|来|去|在|和|跟|与|关于)/;
+var NOT_ENTITY = /[他她我你]|凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上/;
+
+function findEntities(s){
+  var out = [], m;
+  NAME_RE.lastIndex = 0;
+  while ((m = NAME_RE.exec(s))) out.push({ at: m.index, text: m[1], kind: "person" });
+  TITLE_RE.lastIndex = 0;
+  while ((m = TITLE_RE.exec(s))) {
+    if (/^[副老新正总分大小]$/.test(m[1])) continue;   // 「副总」「总监」不是人名
+    out.push({ at: m.index, text: m[1] + m[2], kind: "person" });
+  }
+  BARE_NAME.lastIndex = 0;
+  while ((m = BARE_NAME.exec(s))) {
+    var nm = m[1] + m[2];
+    if (FAKE_NAME.test(nm)) continue;                   // 「马上到」「高铁到」不是来人
+    out.push({ at: m.index, text: nm, kind: "person" });
+  }
+  THING_RE.lastIndex = 0;
+  while ((m = THING_RE.exec(s))) {
+    var th = m[1];
+    while (VERB_PREFIX.test(th)) th = th.replace(VERB_PREFIX, "");
+    // 剩下的还夹着代词或时段词，那它就是半句话而不是一个「事」，宁可不要
+    if (th.length < 3 || NOT_ENTITY.test(th)) continue;
+    out.push({ at: m.index, text: th, kind: "thing" });
+  }
+  out.sort(function(a, b){ return a.at - b.at; });
+  // 同一个人名会被「称谓+姓名」和「裸人名」两条规则同时认出来，去个重
+  var uniq = [];
+  out.forEach(function(e){
+    if (uniq.some(function(u){ return u.kind === e.kind && u.text === e.text; })) return;
+    uniq.push(e);
+  });
+  return uniq;
+}
+
+/* 代词回填。prevTitle = 上一条的标题，用来兜住「这个/那个」指代整件事的情况。
+   复数代词要保留复数的意思：「送他们到机场」→「送王总他们到机场」，
+   直接换成单个人名会被读成「只送了王总一个人」。 */
+function resolveRefs(text, ents, prevTitle){
+  if (!text) return text;
+  ents = ents || [];
+  var persons = [], things = [];
+  ents.forEach(function(e){
+    var arr = e.kind === "person" ? persons : things;
+    if (arr.indexOf(e.text) < 0) arr.push(e.text);
+  });
+  var out = text;
+
+  if (persons.length === 1) {
+    var who = persons[0];
+    out = out.replace(/他们|她们/g, who + "他们");
+    out = out.replace(/这几位|那几位/g, who + "这几位");
+    out = out.replace(/(?<!其)[他她](?!们)|对方/g, who);
+  }
+
+  // 「这个/那个」：优先落到本句的项目/方案上；没有就退回「上一件事」的标题，
+  // 太长的标题（>14 字）不用 —— 塞进句子里会读不通。
+  var word = things.length === 1 ? things[0] : "";
+  if (!word && prevTitle && prevTitle.length <= 14) word = prevTitle;
+  if (word) {
+    out = out.replace(/这个|那个/g, function(all, off, whole){
+      // 「那个项目」本身就带名词，再换会变成「XX项目的项目」
+      if (/^(?:项目|方案|合同|报价|需求|报告|计划|会议)/.test(whole.slice(off + 2, off + 8))) return all;
+      return word;
+    });
+  }
+  return out;
+}
+
+/* 多段解析：日期是**游标**（段内写了日期就推进，没写就继承前一条），
+   不是「整段解析一次」—— 否则「明天…后天…」两条会塌到同一天。 */
+/* 同一句话拆出的多条，标题可能一模一样（「9点开会，10点开会」→ 两条都叫「开会」）。
+   落库后用户在时间轴/待办里分不清哪条是哪条，等于自己给自己留了个谜。
+   这里只对**组内重复**的标题补足限定，不碰唯一的标题：
+     同一天、不同时刻 → 补时刻         开会（09:00）/ 开会（10:00）
+     不同天、同一时刻 → 补日期         开会（11-27）/ 开会（11-28）
+     两者都不同       → 补日期 + 时刻  开会（11-27 09:00）
+     完全一样         → 补序号         开会（1）/ 开会（2）
+   注意：日程与事务分开分组 —— 一条日程和一条事务同名不算重复，它们在两个列表里。 */
+function disambiguate(items){
+  var groups = {};
+  items.forEach(function(it, i){
+    var k = (it.kind === "matter" ? "m:" : "e:") + it.title;
+    (groups[k] = groups[k] || []).push(i);
+  });
+  Object.keys(groups).forEach(function(k){
+    var idx = groups[k];
+    if (idx.length < 2) return;
+    var dates = [], times = [];
+    idx.forEach(function(i){
+      if (dates.indexOf(items[i].date) < 0) dates.push(items[i].date);
+      var tm = items[i].dstart || "";
+      if (times.indexOf(tm) < 0) times.push(tm);
+    });
+    var multiDate = dates.length > 1, multiTime = times.length > 1;
+    idx.forEach(function(i, n){
+      var it = items[i];
+      if (multiDate && multiTime) it.title += "（" + it.date.slice(5) + " " + (it.dstart || "全天") + "）";
+      else if (multiDate)        it.title += "（" + it.date.slice(5) + "）";
+      else if (multiTime)        it.title += "（" + it.dstart + "）";
+      else                       it.title += "（" + (n + 1) + "）";
+    });
+  });
+  return items;
+}
+
+function parseMulti(text){
+  var raw = (text || "").trim();
+  var sp = splitByTime(raw);
+  if (!sp) return null;
+
+  var cursor = (S && S.selected) || todayIso();
+  var items = [];
+
+  // 锚点之前若有实质内容（不是单纯的「明天」这类日期词），单独记一条事务；
+  // 但无论有没有实质内容，锚点前的日期词都要用来推进游标 ——
+  // 「明天早上9点开会，11点评审」里「明天」会被切进 head，不推进就全丢
+  var hp = sp.head ? parseQuick(sp.head) : null;
+  var headLeft = stripWhenRaw(sp.head || "");
+  if (hp && hp.date) cursor = hp.date;
+  if (headLeft) {
+    items.push({ kind: "matter", title: headLeft, date: cursor,
+                 pri: hp.pri, tag: hp.tag, dstart: "", dend: "" });
+  }
+
+  var prevStart = null;
+  sp.segments.forEach(function(sg){
+    var p = parseQuick(sg.text);
+    if (p.date) cursor = p.date;                       // 段内自己写了日期，游标推进
+
+    // 没有时间锚点的段
+    if (!sg.start) {
+      // 只说了时段没有具体时刻（「下午带他到项目现场」）：不替他编一个钟点，
+      // 记成当天的事务，标题保留「下午」，信息不丢也不会凭空占两小时。
+      if (sg.period) {
+        items.push({ kind: "matter", title: (stripWhen(sg.text) || sg.text), date: cursor,
+                     pri: p.pri, tag: p.tag, dstart: "", dend: "" });
+        // 注意：**不动 prevStart**。「12点…下午…8点送机场」里的「8点」要靠
+        // 12 点做参照才能推成 20:00，这里清空参照就推不出来了。
+        return;
+      }
+      // 切出来的截止待办：只可能是「X前」，进事务
+      if (p.due) {
+        items.push({ kind: "matter", title: p.title, date: p.due,
+                     pri: p.pri, tag: p.tag, dstart: "", dend: "" });
+        cursor = p.due;
+        prevStart = null;
+      }
+      return;
+    }
+
+    // 「10点前搞定」这类是截止，不占时间块
+    if (!p.hasTime && p.due) {
+      items.push({ kind: "matter", title: p.title, date: p.due,
+                   pri: p.pri, tag: p.tag, dstart: "", dend: "" });
+      cursor = p.due;
+      prevStart = null;
+      return;
+    }
+
+    var st = toMin(p.start || sg.start);
+    // 同一句话里的事是按时间推进的：前一条已经在中午之后，又来一个更早的钟点、
+    // 两者相距不到 12 小时、而且这一段没写时段前缀 —— 那多半指下午/晚上。
+    // 「12点午餐，8点送机场」→ 20:00；「9点开会，3点评审」→ 15:00。
+    // 跨午夜（相差超过 12h）不适用，交给下面的游标去顺延到次日。
+    var noAP = !new RegExp("^\\s*(?:" + AP_CN + ")").test(sg.text);
+    if (prevStart !== null && noAP && !p.rangeEnd &&
+        st < prevStart && prevStart - st <= 720 && st + 720 < 1440) {
+      st += 720;
+    }
+    // 时间往回跳 12 小时以上 ⇒ 跨过了午夜，落到次日
+    if (prevStart !== null && st < prevStart && prevStart - st > 720) cursor = addDays(cursor, 1);
+    prevStart = st;
+
+    // 区间残留：「下午2点到4点对齐」剥完时间只剩「到对齐」，把连词去掉
+    var ttl = (p.title || sg.text).replace(/^[到至\-~—]\s*/, "") || sg.text;
+    items.push({ kind: "event", title: ttl, date: cursor,
+                 pri: p.pri, tag: p.tag,
+                 dstart: fromMin(st),
+                 dend: sg.rangeEnd || null });
+  });
+  if (items.length < 2) return null;
+
+  var evs = items.filter(function(x){ return x.kind === "event"; });
+  evs.forEach(function(cur, i){
+    if (cur.dend) return;
+    var st = toMin(cur.dstart), end = st + 60;
+    for (var j = i + 1; j < evs.length; j++) {
+      var nx = toMin(evs[j].dstart);
+      if (nx > st) { if (nx - st <= 60) end = nx; break; }
+    }
+    cur.dend = end >= 1440 ? "00:00" : fromMin(end);
+  });
+  // 代词回填放在最后：各段标题已经定型，再统一把「他/这个」换回本句里的实体。
+  // 传上一条标题进去，「这个/那个」指代整件事时才有东西可落地。
+  var ents = findEntities(raw);
+  items.forEach(function(it, i){
+    it.title = resolveRefs(it.title, ents, i ? items[i - 1].title : "");
+  });
+  return disambiguate(items);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   语音输入：复用智能体平台自带的转写接口，不另建一套 ASR
+   POST /api/voice-input/transcribe（网关反代到本机 SenseVoice）
+   - 同源 ⇒ 自动带会话 cookie；写操作还需 CSRF 双提交头 X-CSRF-Token
+   - body 是音频裸体，Content-Type 用录音真实 mime；返回 {text}
+   ═══════════════════════════════════════════════════════════════════════════ */
+function csrfToken(){
+  var m = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+var VOICE = { rec: null, chunks: [], stream: null };
+
+function micSupported(){
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+}
+
+function toggleVoice(btn, input){
+  if (VOICE.rec && VOICE.rec.state === "recording") { VOICE.rec.stop(); return; }
+  if (!micSupported()) {
+    toast("这个环境不支持录音（需要 localhost 或 https）", false); return;
+  }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+    VOICE.stream = stream;
+    VOICE.chunks = [];
+    var mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
+             : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+    var rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    VOICE.rec = rec;
+    btn.classList.add("on");
+    btn.title = "再点一次结束录音";
+    toast("在听…说完再点一次");
+
+    rec.ondataavailable = function(e){ if (e.data && e.data.size) VOICE.chunks.push(e.data); };
+    rec.onstop = function(){
+      btn.classList.remove("on");
+      btn.title = "语音输入";
+      if (VOICE.stream) { VOICE.stream.getTracks().forEach(function(t){ t.stop(); }); VOICE.stream = null; }
+      var blob = new Blob(VOICE.chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] });
+      VOICE.chunks = [];
+      if (!blob.size) { toast("没录到声音", false); return; }
+      sendVoice(blob, input);
+    };
+    rec.start();
+    setTimeout(function(){ if (rec.state === "recording") rec.stop(); }, 60000);
+  }).catch(function(e){
+    toast("麦克风权限没拿到：" + ((e && e.name) || "unknown"), false);
+  });
+}
+
+function sendVoice(blob, input){
+  input.classList.add("busy");
+  fetch("/api/voice-input/transcribe", {
+    method: "POST",
+    headers: { "Content-Type": blob.type || "audio/webm", "X-CSRF-Token": csrfToken() },
+    body: blob
+  }).then(function(r){
+    if (r.status === 401 || r.status === 403) throw new Error("auth");
+    if (r.status === 404) throw new Error("disabled");
+    if (r.status === 413) throw new Error("toolarge");
+    if (r.status === 422) throw new Error("nospeech");
+    if (!r.ok) throw new Error("failed");
+    return r.json();
+  }).then(function(d){
+    var text = ((d && d.text) || "").trim();
+    if (!text) throw new Error("nospeech");
+    input.value = text;
+    input.dataset.src = "voice";      // 记下来源，保存时落到记录上
+    input.focus();
+    toast("转写完成，回车录入");
+  }).catch(function(e){
+    var map = {
+      auth: "需先在智能体平台登录，语音才可用",
+      disabled: "语音输入未启用（config.yaml 缺 voice_input）",
+      toolarge: "录音过长，请分次说",
+      nospeech: "没听清，再说一次"
+    };
+    toast(map[e.message] || "转写失败", false);
+  }).finally(function(){
+    input.classList.remove("busy");
+  });
+}
+
+/* 回车提交：一段话多个时刻 → 批量确认；单条带时刻 → 日程预填；否则直接进事务 */
+function submitQuick(input){
+  var text = (input.value || "").trim();
+  if (!text) return;
+  var src = input.dataset.src === "voice" ? "voice" : "manual";
+  var many = parseMulti(text);
+  input.value = "";
+  delete input.dataset.src;
+
+  if (many) { openBatch(many, src, text); return; }
+
+  var p = parseQuick(text);
+  if (p.hasTime) {
+    openEvent();
+    document.getElementById("evName").value = p.title;
+    document.getElementById("evDate").value = p.date || S.selected;
+    document.getElementById("evStart").value = p.start;
+    document.getElementById("evEnd").value = p.end;
+    document.getElementById("evTag").value = p.tag;
+    document.getElementById("evSave").dataset.src = src;
+    // 原文挂在保存按钮上：用户在弹窗里改了标题/时间，记录的也是**实际落库**的样子
+    document.getElementById("evSave").dataset.raw = text;
+    return;
+  }
+  var rec = addMatter(p.title, { due: p.due || p.date, pri: p.pri, tag: p.tag, src: src });
+  if (rec) logInput(text, src, [{ kind: "matter", title: rec.title, date: rec.due,
+                                  tag: rec.tag, refId: rec.id }]);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   账号：不另建一套，直接复用智能体平台的会话
+
+   平台把 JWT 放在 HttpOnly 的 access_token cookie 里。助手页和平台同源
+   （都在 :2026），浏览器自动带上，前端**读不到也不需要读**这个 token ——
+   问一句 GET /api/v1/auth/me 就知道「现在是谁」。所以：
+     · 平台已登录 → 助手就是这个人，不用再登一次
+     · 助手退出 → 走同一个 /api/v1/auth/logout，两处一起退
+     · 增删账号、停用、改密码、角色，全部留在平台侧，助手不复制一份
+
+   数据隔离落在 KEY 上：登录后 qt.assistant.v2.<用户UUID>，未登录仍是老键
+   qt.assistant.v1（本机匿名）。老数据永不删除，只在新账号首次登录时**复制**。
+   ═══════════════════════════════════════════════════════════════════════════ */
+var ME = null;             // /auth/me 的结果；null = 未登录
+var AUTH_PROBED = false;   // 是否已经问过平台（避免先闪一下「未登录」）
+var ROLE_CN = { admin: "管理员", user: "普通用户" };
+var NEXT = location.pathname + location.search;   // 登录后原样回到这一页
+
+function loginUrl(){ return "/login?next=" + encodeURIComponent(NEXT); }
+
+function authMe(){
+  return fetch("/api/v1/auth/me", { credentials: "include", cache: "no-store" })
+    .then(function(r){
+      if (r.status === 401) return null;   // 没登录 / 已失效
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+}
+
+function dataKeyFor(u){ return (u && u.id) ? "qt.assistant.v2." + u.id : ANON_KEY; }
+
+/* 某账号第一次在本机登录：把匿名数据复制一份到它名下。
+   两条规矩：
+   1) 只复制不搬走 —— v1 原样留着，判断错了还能退回去；
+   2) 匿名数据只能被**一个**账号认领（打 claimed 标记）。否则共用一台机器时，
+      第二个登录的人也会继承同一份匿名数据，等于把前一个人的东西再发一遍。 */
+function adoptAnonData(){
+  try {
+    if (localStorage.getItem(KEY)) return 0;          // 这账号以前用过，绝不覆盖
+    var claimed = localStorage.getItem(ANON_KEY + ".claimed");
+    if (claimed && ME && claimed !== ME.id) return 0; // 已被别的账号认领，不重复分发
+    var old = localStorage.getItem(ANON_KEY);
+    if (!old) return 0;
+    var o = JSON.parse(old);
+    var n = ((o && o.events) || []).length + ((o && o.matters) || []).length;
+    if (!n) return 0;
+    localStorage.setItem(KEY, old);
+    if (ME && ME.id) localStorage.setItem(ANON_KEY + ".claimed", ME.id);
+    return n;
+  } catch (e) { return 0; }
+}
+
+function paintAccount(){
+  var on = !!ME;
+  var letter = on ? (String(ME.email || "?").trim().charAt(0) || "?").toUpperCase() : "?";
+
+  var btn = document.getElementById("avBtn");
+  btn.textContent = letter;
+  btn.className = "avatar" + (on ? "" : " anon");
+  btn.title = on ? (ME.email + " · 点开账号") : "未登录 · 点开登录";
+
+  var av = document.getElementById("acctAv");
+  av.textContent = letter;
+  av.className = "acct-av" + (on ? "" : " anon");
+
+  var mail = on ? String(ME.email || "") : "";
+  document.getElementById("acctName").textContent = on ? (mail.split("@")[0] || mail) : "未登录";
+  document.getElementById("acctEmail").textContent = on ? mail : "未绑定账号";
+  document.getElementById("acctRole").textContent = on
+    ? (ROLE_CN[ME.system_role] || ME.system_role || "—") : "—";
+  document.getElementById("acctScope").textContent = on
+    ? ("按账号隔离 · " + String(ME.id).slice(0, 8)) : "本机匿名（不分人）";
+
+  document.getElementById("acctLogin").hidden = on;
+  document.getElementById("acctSwitch").hidden = !on;
+  document.getElementById("acctLogout").hidden = !on;
+  setAnonBar(on ? "" : "未登录：以下数据只在这台浏览器里，不属于任何账号。登录后按账号分开存。");
+}
+
+/* 提示条只在「问过平台之后」才出现：没问出来之前先别喊，
+   否则网关慢的时候会先闪一下「未登录」再消失。空串 = 收起。 */
+function setAnonBar(msg){
+  var el = document.getElementById("anonBar");
+  if (msg) document.getElementById("anonText").textContent = msg;
+  el.classList.toggle("on", !!msg && AUTH_PROBED);
+}
+
+function toggleAcct(open){
+  var p = document.getElementById("acctPop");
+  var want = (open === undefined) ? !p.classList.contains("on") : !!open;
+  p.classList.toggle("on", want);
+  document.getElementById("avBtn").setAttribute("aria-expanded", want ? "true" : "false");
+}
+
+/* 登录态变化时统一切换数据视图 */
+function applyIdentity(u){
+  ME = u;
+  var nextKey = dataKeyFor(u);
+  if (nextKey !== KEY) {
+    KEY = nextKey;
+    var adopted = u ? adoptAnonData() : 0;
+    S = load();
+    renderAll();
+    if (adopted) toast("已把本机 " + adopted + " 条数据复制到 " + (u.email || "当前账号"), true);
+  }
+  paintAccount();
+}
+
+function doLogout(thenLogin){
+  toggleAcct(false);
+  fetch("/api/v1/auth/logout", { method: "POST", credentials: "include" })
+    .catch(function(){ /* 网关不通也要把人退出去，下面照样跳转 */ })
+    .then(function(){
+      ME = null;
+      // 硬跳转：把内存里的数据、轮询、iframe 全部丢掉，别留残影
+      location.href = thenLogin ? loginUrl() : "/";
+    });
+}
+
+function authBoot(){
+  authMe().then(function(u){
+    AUTH_PROBED = true;
+    applyIdentity(u);
+  }).catch(function(){
+    AUTH_PROBED = true;   // 网关不通：不阻断本地使用，只如实标「未登录」
+    ME = null;
+    paintAccount();
+  });
+}
+
+/* 会话可能被别人切换、或 token 过期被踢：切回标签页时补验一次（5 分钟内不重复问）。
+   从「有账号」掉到 401 时要说清楚是失效，不能悄悄变回匿名数据让人以为还是原来那个人。 */
+var lastAuthProbe = 0;
+document.addEventListener("visibilitychange", function(){
+  if (document.hidden) return;
+  if (Date.now() - lastAuthProbe < 300000) return;
+  lastAuthProbe = Date.now();
+  var had = !!ME;
+  authMe().then(function(u){
+    if (u && ME && u.id === ME.id) return;        // 没变，别白重绘
+    var off = had && !u;
+    applyIdentity(u);
+    if (off) {
+      AUTH_PROBED = true;
+      setAnonBar("登录已失效（会话过期或被其他人切换）。现在看到的是本机匿名数据，重新登录后回到你的账号。");
+      toast("登录已失效，请重新登录", false);
+    }
+  }).catch(function(){});
+});
+
+document.getElementById("avBtn").addEventListener("click", function(e){
+  e.stopPropagation(); toggleAcct();
+});
+document.addEventListener("click", function(e){
+  if (e.target.closest("#acctPop") || e.target.closest("#avBtn")) return;
+  toggleAcct(false);
+});
+window.addEventListener("keydown", function(e){
+  if (e.key === "Escape" && document.getElementById("acctPop").classList.contains("on")) {
+    toggleAcct(false); e.stopPropagation();
+  }
+}, true);
+
+document.getElementById("acctLogin").addEventListener("click", function(){ location.href = loginUrl(); });
+document.getElementById("anonLogin").addEventListener("click", function(){ location.href = loginUrl(); });
+document.getElementById("acctSwitch").addEventListener("click", function(){ doLogout(true); });
+document.getElementById("acctLogout").addEventListener("click", function(){ doLogout(false); });
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   交互
+   ═══════════════════════════════════════════════════════════════════════════ */
+var current = "overview";
+
+function go(view){
+  if (!VIEW_META[view]) return;
+  current = view;
+  document.querySelectorAll(".nav-btn").forEach(function(b){
+    b.classList.toggle("on", b.dataset.view === view);
+  });
+  document.querySelectorAll(".view").forEach(function(v){
+    v.classList.toggle("on", v.id === "v-" + view);
+  });
+  document.getElementById("viewTitle").textContent = VIEW_META[view][0];
+  document.getElementById("viewSub").textContent = VIEW_META[view][1];
+  if (view === "ai") mountAi();
+  else setImmersive(false);   // 离开 AI 视图时自动退出沉浸，避免导航被藏起来
+  if (view === "intel") { loadIntel(); startIntelPoll(); }
+  else stopIntelPoll();
+}
+
+var aiMounted = false;
+function mountAi(){
+  if (aiMounted) return;
+  var f = document.getElementById("aiFrame");
+  f.src = "/workspace/chats/new";
+  aiMounted = true;
+}
+
+/* ── 情报（TrackCompass 只读快照）───────────────────────────────────── */
+var INTEL = null, intelLane = "all";
+var LANE_ORDER = ["all", "news", "policy", "paper", "notice"];
+
+function laneOf(s){
+  var src = s.source || "", t = (s.type || "").toLowerCase();
+  if (t === "policy" || src.indexOf("国务院") >= 0 || src.indexOf("部委") >= 0) return "policy";
+  if (t === "paper" || /^(Crossref|OpenAlex)$/i.test(src)) return "paper";
+  if (t === "notice" || /巨潮|交易所|公告/.test(src)) return "notice";
+  return "news";
+}
+
+/* 情报不会「实时」变新：页面读的是 data/insights.json 这个静态快照文件。
+   所以这里必须把两件事分开显示，混成一个日期就永远看不出到底是哪儿卡住了：
+     「数据截至」= 最新一条信号的时间      → 数据本身有多新（采集器还在不在干活）
+     「快照」    = insights.json 生成时间  → 这份文件有多新（导出脚本跑没跑）
+   两者差很多 ⇒ 采集停了；只差一点点 ⇒ 只是文件没重导。 */
+var INTEL_POLL_MS = 60000;
+var intelTimer = null;
+
+/* 相对时间：绝对时间和「多久以前」同时给，省得用户自己拿日期减今天 */
+function agoText(iso){
+  var s = agoSecs(iso);
+  if (s === null) return "";
+  if (s < 90) return "刚刚";
+  if (s < 3600) return Math.floor(s / 60) + " 分钟前";
+  if (s < 86400) return Math.floor(s / 3600) + " 小时前";
+  return Math.floor(s / 86400) + " 天前";
+}
+function agoSecs(iso){
+  if (!iso) return null;
+  var t = new Date(String(iso).replace(" ", "T")).getTime();
+  if (isNaN(t)) return null;
+  return Math.max(0, (Date.now() - t) / 1000);
+}
+
+/* 只重画头部时间/新鲜度，不动三张卡的内容和滚动位置 */
+function paintIntelHead(){
+  var m = (INTEL && INTEL.meta) || {};
+
+  /* ① 数据截至 —— 最新一条信号。>14 天说明采集器早就停了，标黄 */
+  var dsec = agoSecs(m.latest_signal_at);
+  var asEl = document.getElementById("intelAsOf");
+  asEl.textContent = (m.latest_signal_at || "—").slice(0, 16);
+  asEl.className = "v" + (dsec !== null && dsec > 14 * 86400 ? " stale" : "");
+  asEl.title = m.latest_signal_at
+    ? "最新一条信号在 " + agoText(m.latest_signal_at) + "（" + m.latest_signal_at + "）" +
+      (dsec > 14 * 86400 ? "\n距今已超两周：采集器停了，不是今天没新闻" : "")
+    : "快照里没有信号时间";
+  asEl.title += "\n数据源：赛道罗盘只读快照；本页不直连智能体平台，情报与本机事务各自独立";
+
+  /* ② 快照 —— 文件生成时间。重导一次成本很低，所以门槛比数据本身更紧 */
+  var gEl = document.getElementById("intelGen");
+  gEl.textContent = (m.generated_at || "—").slice(0, 16);
+  gEl.title = m.generated_at
+    ? "insights.json 生成于 " + m.generated_at + "（" + agoText(m.generated_at) + "）" +
+      "\n重新生成：在 WSL 里执行 python3 scripts/export_assistant_insights.py" +
+      "\n注意：重导只换文件，不换数据——采集器没写新东西，重导出来的内容一模一样"
+    : "快照里没有生成时间";
+
+  /* ③ 新鲜度徽标 —— 一眼看出这份快照有多旧。
+     重导一次很便宜，所以门槛比「数据本身」紧：半天以上就该标黄。 */
+  var fEl = document.getElementById("intelFresh");
+  var g = agoSecs(m.generated_at), cls = "", txt;
+  if (g === null) { txt = "未知"; }
+  else if (g > 7 * 86400) { cls = "bad"; txt = agoText(m.generated_at) + " · 已停更"; }
+  else if (g > 12 * 3600) { cls = "warn"; txt = agoText(m.generated_at); }
+  else if (g > 7200) { txt = agoText(m.generated_at); }
+  else { cls = "ok"; txt = agoText(m.generated_at); }
+  fEl.className = ("fresh " + cls).trim();
+  fEl.textContent = txt;
+  fEl.title = "本页每 " + (INTEL_POLL_MS / 1000) + " 秒自动重读一次这个文件（切到别的视图就停）。" +
+    "\n文件内容只有导出脚本重新生成才会变；采集器不写库的话，重读多少次都一样。";
+}
+
+function loadIntel(force, opt){
+  opt = opt || {};
+  if (INTEL && !force) { paintIntelHead(); return Promise.resolve(INTEL); }
+
+  var btn = document.getElementById("btnIntelReload");
+  if (opt.manual && btn) btn.classList.add("busy");
+  function done(){ if (btn) btn.classList.remove("busy"); }
+
+  return fetch("./data/insights.json", {cache: "no-store"})
+    .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function(d){
+      var prevGen = (INTEL && INTEL.meta && INTEL.meta.generated_at) || "";
+      var nextGen = (d.meta && d.meta.generated_at) || "";
+      INTEL = d;
+      if (!prevGen || prevGen !== nextGen) {
+        renderIntel();   // 真变了才重画列表，否则会把滚动位置打回顶部
+        if (opt.manual) toast("快照已更新到 " + (nextGen || "—").slice(5, 16), true);
+      } else {
+        paintIntelHead();
+        if (opt.manual) toast("文件没变，还是 " + nextGen.slice(5, 16) + " 生成的那一份 —— 导出脚本还没重跑", false);
+      }
+      done();
+      return d;
+    })
+    .catch(function(err){
+      done();
+      var msg = String((err && err.message) || err);
+      /* 已经有内容时不要把卡片清空：断网或服务重启不该让看板变白板 */
+      if (INTEL) {
+        paintIntelHead();
+        var f = document.getElementById("intelFresh");
+        if (f) {
+          f.className = "fresh bad";
+          f.textContent = "读取失败 · 显示上次结果";
+          f.title = msg;
+        }
+        if (opt.manual) toast("读取失败：" + msg, false);
+        return INTEL;
+      }
+      document.getElementById("trendList").innerHTML =
+        '<div class="intel-empty">读不到情报快照（' + esc(msg) + '）<br>' +
+        '在 WSL 里执行 <code>python3 scripts/export_assistant_insights.py</code> 重新生成</div>';
+      document.getElementById("alertList").innerHTML = "";
+      document.getElementById("signalList").innerHTML = "";
+      var as = document.getElementById("intelAsOf");
+      as.textContent = "生成失败"; as.className = "v stale";
+      var g2 = document.getElementById("intelGen");
+      g2.textContent = "—"; g2.className = "v";
+      var f2 = document.getElementById("intelFresh");
+      f2.className = "fresh bad"; f2.textContent = "无快照";
+    });
+}
+
+/* 进情报视图才开始轮询，离开就停——不给后台留无用请求 */
+function startIntelPoll(){
+  stopIntelPoll();
+  intelTimer = setInterval(function(){
+    if (current !== "intel" || document.hidden) return;
+    loadIntel(true, {});   // 静默：内容没变就只重算「多久以前」
+  }, INTEL_POLL_MS);
+}
+function stopIntelPoll(){
+  if (intelTimer) { clearInterval(intelTimer); intelTimer = null; }
+}
+
+function renderIntel(){
+  if (!INTEL) return;
+  var m = INTEL.meta || {};
+
+  paintIntelHead();
+
+  // 三卡各自的「截至」：数据源不同、更新节奏不同，只标一个总日期会掩盖单卡过期
+  function setAsOf(id, iso){
+    var e = document.getElementById(id);
+    if (!e) return;
+    if (!iso) { e.textContent = "截至 —"; e.className = "asof"; return; }
+    var t = new Date(String(iso).replace(" ", "T")).getTime();
+    var d = isNaN(t) ? 0 : Math.floor((Date.now() - t) / 86400000);
+    e.textContent = "截至 " + String(iso).slice(0, 10);
+    e.className = "asof" + (d > 14 ? " stale" : "");
+    e.title = d > 14
+      ? "这批数据最近一条在 " + d + " 天前——采集或分析没跟上，不等于今天没变化"
+      : "这批数据最近一条在 " + Math.max(d, 0) + " 天前";
+  }
+  setAsOf("asTrends", m.latest_trend_at);
+  setAsOf("asAlerts", m.latest_alert_at);
+  setAsOf("asSignals", m.latest_signal_at);
+
+  var srcs = Object.keys(m.sources || {}).map(function(k){ return k + " " + m.sources[k]; });
+  document.getElementById("intelSources").textContent = srcs.join(" · ") || "—";
+
+  document.getElementById("trendList").innerHTML = (INTEL.trends || []).map(function(t){
+    var pct = Math.max(4, Math.min(100, Math.round((t.score || 0) * 100)));
+    var cls = t.direction === "tailwind" ? "tailwind" : (t.direction === "headwind" ? "headwind" : "neutral");
+    var cn = t.direction === "tailwind" ? "顺风" : (t.direction === "headwind" ? "逆风" : "中性");
+    return '<div class="tr">' +
+      '<div class="sc">' + (t.score || 0).toFixed(2) + '<small>置信 ' + Math.round((t.confidence || 0) * 100) + '%</small></div>' +
+      '<div class="b"><div class="nm">' + esc(t.name) + '</div>' +
+      '<div class="ds">' + esc(t.desc) + '</div>' +
+      '<div class="mt"><span class="dir ' + cls + '">' + cn + '</span>' +
+      '<span class="tag">' + esc(t.industry) + '</span>' +
+      (t.evidence ? '<span class="tag">证据 ' + t.evidence + '</span>' : '') +
+      '</div><div class="meter"><i style="width:' + pct + '%"></i></div></div></div>';
+  }).join("") || '<div class="intel-empty">无趋势数据</div>';
+  document.getElementById("nTrends").textContent = (INTEL.trends || []).length;
+
+  document.getElementById("alertList").innerHTML = (INTEL.alerts || []).map(function(a){
+    var lv = a.level === "high" ? "high" : (a.level === "medium" ? "medium" : "low");
+    var lvCn = lv === "high" ? "高" : (lv === "medium" ? "中" : "低");
+    return '<div class="al ' + lv + '"><i class="lv"></i><div style="flex:1;min-width:0">' +
+      '<div class="tl">' + esc(a.title) + '</div>' +
+      '<div class="sm">' + esc(a.summary) + '</div>' +
+      '<div class="mt"><b>' + esc(a.rule) + '</b><span>' + lvCn + '危</span>' +
+      '<span>' + esc(String(a.at || "").slice(5, 16)) + '</span></div></div></div>';
+  }).join("") || '<div class="intel-empty">无消息</div>';
+  document.getElementById("nAlerts").textContent = (INTEL.alerts || []).length;
+
+  renderSignals();
+}
+
+function renderSignals(){
+  if (!INTEL) return;
+  var counts = {all: 0, news: 0, policy: 0, paper: 0, notice: 0};
+  var list = (INTEL.signals || []).map(function(s){
+    s._lane = laneOf(s); counts.all++; counts[s._lane] = (counts[s._lane] || 0) + 1; return s;
+  });
+  LANE_ORDER.forEach(function(k){
+    var e = document.getElementById("c-" + k);
+    if (e) e.textContent = counts[k] || 0;
+  });
+
+  var pick = list.filter(function(s){ return intelLane === "all" || s._lane === intelLane; });
+  var empty = '<div class="intel-empty">这一条线还没有数据' +
+    (intelLane === "notice" ? '<br>公告线需要新增巨潮/交易所数据源，属下一阶段' : '') + '</div>';
+  document.getElementById("signalList").innerHTML = pick.map(function(s){
+    var kw = (s.keywords || []).slice(0, 2).map(function(k){ return '<span>' + esc(k) + '</span>'; }).join("");
+    return '<div class="sg" data-url="' + esc(s.url || "") + '"><div style="flex:1;min-width:0">' +
+      '<div class="tl">' + esc(s.title) + '</div>' +
+      '<div class="mt"><span class="tag">' + esc(s.source) + '</span>' +
+      '<span>' + esc(String(s.at || "").slice(0, 10)) + '</span>' + kw + '</div></div>' +
+      '<span class="ar">↗</span></div>';
+  }).join("") || empty;
+  document.getElementById("nSignals").textContent = pick.length;
+}
+
+document.getElementById("btnIntelReload").addEventListener("click", function(){
+  loadIntel(true, {manual: true});
+});
+
+/* 切回标签页时立刻补一次，别等下一个 60 秒周期 */
+document.addEventListener("visibilitychange", function(){
+  if (!document.hidden && current === "intel") loadIntel(true, {});
+});
+
+document.getElementById("intelTabs").addEventListener("click", function(ev){
+  var b = ev.target.closest("button[data-lane]");
+  if (!b) return;
+  intelLane = b.dataset.lane;
+  document.querySelectorAll("#intelTabs button").forEach(function(x){
+    x.classList.toggle("on", x === b);
+  });
+  renderSignals();
+});
+
+document.getElementById("v-intel").addEventListener("click", function(ev){
+  var s = ev.target.closest(".sg");
+  if (!s) return;
+  var u = s.dataset.url;
+  if (u) window.open(u, "_blank", "noopener");
+});
+
+function toast(msg, ok){
+  var w = document.getElementById("toasts");
+  var el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = '<i class="k" style="background:' + (ok === false ? "#ff2d46" : "#5eead4") + '"></i>' + esc(msg);
+  w.appendChild(el);
+  setTimeout(function(){ el.style.opacity = "0"; el.style.transition = "opacity .3s"; }, 2200);
+  setTimeout(function(){ el.remove(); }, 2600);
+}
+
+/* ── 事务 ─────────────────────────────────────────────────────────────── */
+function addMatter(title, opts){
+  opts = opts || {};
+  title = (title || "").trim();
+  if (!title) return null;
+  var rec = {
+    id: uid(), title: title, status: "todo",
+    pri: opts.pri || "mid",
+    // 没解析出日期就默认明天 —— 但只在调用方没给 due 时兜底
+    due: opts.due || addDays(todayIso(), 1),
+    tag: opts.tag || "work", note: "", created: Date.now(),
+    src: opts.src || "manual"
+  };
+  S.matters.unshift(rec);
+  save(); renderAll(); toast("已记录：" + title.slice(0, 16));
+  return rec;
+}
+
+function toggleMatter(id){
+  var m = S.matters.filter(function(x){ return x.id === id; })[0];
+  if (!m) return;
+  // 已取消的计划点勾选 = 我想把它做掉，直接进已完成（而不是回到待办）
+  if (m.status === "done") { m.status = "todo"; m.doneAt = 0; }
+  else { m.status = "done"; m.doneAt = Date.now(); if (!m.due) m.due = todayIso(); }
+  save(); renderAll();
+  if (m.status === "done") toast("完成：" + m.title.slice(0, 16));
+}
+
+var editingMatterId = null;
+function openMatter(id){
+  var m = S.matters.filter(function(x){ return x.id === id; })[0];
+  if (!m) return;
+  editingMatterId = id;
+  document.getElementById("mtName").value = m.title;
+  document.getElementById("mtStatus").value = m.status;
+  document.getElementById("mtPri").value = m.pri;
+  document.getElementById("mtDue").value = m.due || "";
+  document.getElementById("mtTag").value = m.tag;
+  document.getElementById("mtNote").value = m.note || "";
+  document.getElementById("mtDelete").style.display = "";
+  document.getElementById("mtCancel").textContent =
+    m.status === "canceled" ? "恢复这个计划" : "取消这个计划";
+  openMask("mtMask");
+  document.getElementById("mtName").focus();
+}
+
+/* 取消 / 恢复一个计划：改状态、记录留着，与「删除」区分开 */
+function toggleMatterCancel(){
+  var m = S.matters.filter(function(x){ return x.id === editingMatterId; })[0];
+  if (!m) return;
+  var nowOff = m.status !== "canceled";
+  m.status = nowOff ? "canceled" : "todo";
+  m.doneAt = 0;
+  save(); closeMask("mtMask"); renderAll();
+  toast((nowOff ? "已取消：" : "已恢复：") + m.title.slice(0, 16));
+}
+
+function saveMatter(){
+  var m = S.matters.filter(function(x){ return x.id === editingMatterId; })[0];
+  if (!m) return;
+  var name = document.getElementById("mtName").value.trim();
+  if (!name) { toast("标题不能为空", false); return; }
+  m.title = name;
+  m.status = document.getElementById("mtStatus").value;
+  m.pri = document.getElementById("mtPri").value;
+  m.due = document.getElementById("mtDue").value || "";
+  m.tag = document.getElementById("mtTag").value;
+  m.note = document.getElementById("mtNote").value.trim();
+  if (m.status === "done" && !m.doneAt) m.doneAt = Date.now();
+  if (m.status !== "done") m.doneAt = 0;
+  save(); closeMask("mtMask"); renderAll(); toast("已保存");
+}
+
+function deleteMatter(){
+  S.matters = S.matters.filter(function(x){ return x.id !== editingMatterId; });
+  save(); closeMask("mtMask"); renderAll(); toast("已删除");
+}
+
+/* ── 日程 ─────────────────────────────────────────────────────────────── */
+function openEvent(id){
+  var e = id ? S.events.filter(function(x){ return x.id === id; })[0] : null;
+  document.getElementById("evTitle").textContent = e ? "编辑日程" : "新建日程";
+  document.getElementById("evName").value = e ? e.title : "";
+  document.getElementById("evDate").value = e ? e.date : S.selected;
+  document.getElementById("evTag").value = e ? e.tag : "work";
+  document.getElementById("evStart").value = e ? e.start : "09:00";
+  document.getElementById("evEnd").value = e ? e.end : "10:00";
+  document.getElementById("evNote").value = e ? e.note || "" : "";
+  document.getElementById("evSave").dataset.id = id || "";
+  document.getElementById("evSave").dataset.raw = "";   // 编辑已有日程不算「一次录入」
+  // 只有编辑已有日程才给「取消这次安排」；新建时没什么可取消的
+  var cb = document.getElementById("evCancel");
+  cb.dataset.evid = id || "";
+  cb.style.display = id ? "" : "none";
+  cb.textContent = e && evCanceled(e) ? "恢复这次安排" : "取消这次安排";
+  openMask("evMask");
+  document.getElementById("evName").focus();
+}
+
+function saveEvent(){
+  var title = document.getElementById("evName").value.trim();
+  if (!title) { toast("标题不能为空", false); return; }
+  var id = document.getElementById("evSave").dataset.id;
+  var src = document.getElementById("evSave").dataset.src || "manual";
+  var payload = {
+    title: title,
+    date: document.getElementById("evDate").value || S.selected,
+    tag: document.getElementById("evTag").value,
+    start: document.getElementById("evStart").value || "09:00",
+    end: document.getElementById("evEnd").value || "10:00",
+    note: document.getElementById("evNote").value.trim()
+  };
+  if (id) {
+    var e = S.events.filter(function(x){ return x.id === id; })[0];
+    Object.assign(e, payload);
+  } else {
+    payload.id = uid(); payload.done = false; payload.src = src;
+    S.events.push(payload);
+  }
+  document.getElementById("evSave").dataset.src = "";
+  S.selected = payload.date;
+  var clash = clashesWithEvents(payload.date, payload.start, payload.end, id);
+  save(); closeMask("evMask"); renderAll();
+  var raw = document.getElementById("evSave").dataset.raw || "";
+  document.getElementById("evSave").dataset.raw = "";
+  if (!id && raw) logInput(raw, src, [{ kind: "event", title: payload.title, date: payload.date,
+    start: payload.start, end: payload.end, tag: payload.tag, refId: payload.id }]);
+  toast(clash ? "日程已保存（与已有日程时间重叠）" : "日程已保存");
+}
+
+/* ── 弹窗 ─────────────────────────────────────────────────────────────── */
+function openMask(id){ document.getElementById(id).classList.add("on"); }
+function closeMask(id){ document.getElementById(id).classList.remove("on"); }
+
+/* ── 批量确认（一段话多条）──────────────────────────────────────────────
+   为什么不直接落库：一段话被切错段时，一次性写 5 条错误日程比让人删 5 条更烦。
+   面板只做「取舍 + 确认」，标题和时间落库后可在日程里单独改。 */
+var BATCH = { items: [], src: "manual", raw: "" };
+
+/* 同一批待确认里，本条与前面「已勾选」的日程是否重叠。
+   只查 S.events 会漏掉「10点开会，10点再开会」这种同批次内部撞车。 */
+function clashesInBatch(i){
+  var cur = BATCH.items[i];
+  if (!cur || cur.kind !== "event" || !cur.dstart || !cur.dend) return false;
+  for (var j = 0; j < i; j++) {
+    var o = BATCH.items[j];
+    if (!o || o.kind !== "event" || o.date !== cur.date || !o.dstart || !o.dend) continue;
+    var cb = document.querySelector('[data-bd="' + j + '"]');
+    if (cb && !cb.checked) continue;        // 前面那条被取消勾选，就不算它
+    if (overlapHM(cur.dstart, cur.dend, o.dstart, o.dend)) return true;
+  }
+  return false;
+}
+
+function openBatch(items, src, raw){
+  BATCH.items = items; BATCH.src = src; BATCH.raw = raw || "";
+  var evN = items.filter(function(x){ return x.kind === "event"; }).length;
+  var mtN = items.length - evN;
+  document.getElementById("bdTitle").textContent = "识别到 " + items.length + " 条";
+  document.getElementById("bdHint").textContent =
+    (evN ? evN + " 条日程" : "") + (evN && mtN ? " + " : "") + (mtN ? mtN + " 条事务" : "") +
+    "；取消勾选不想记的，加入后可在日程里单独改标题与时间。" +
+    "同一句里说过的姓名、项目会替换掉「他」「这个」这类指代，免得日后看不出指的是谁。";
+  document.getElementById("bdList").innerHTML = items.map(function(it, i){
+    var clash = it.kind === "event" &&
+      (clashesWithEvents(it.date, it.dstart, it.dend, "") || clashesInBatch(i));
+    var tm = it.kind === "event"
+      ? it.dstart + "–" + (it.dend < it.dstart ? "次日 " : "") + it.dend
+      : "未定时间";
+    return '<label class="bd-row">' +
+      '<input type="checkbox" data-bd="' + i + '" checked />' +
+      '<span class="bd-time">' + esc(tm) + '</span>' +
+      '<span class="bd-name">' + esc(it.title) + '</span>' +
+      '<span class="tag ' + (it.tag || "work") + '">' + (TAGS[it.tag] || "其他") + '</span>' +
+      (clash ? '<span class="bd-clash">冲突</span>' : '') +
+      '<span class="bd-kind">' + (it.kind === "event" ? "日程" : "事务") + '</span>' +
+      '</label>';
+  }).join("");
+  openMask("bdMask");
+}
+
+function saveBatch(){
+  var n = 0, clashN = 0, firstDate = "", made = [];
+  BATCH.items.forEach(function(it, i){
+    var cb = document.querySelector('[data-bd="' + i + '"]');
+    if (!cb || !cb.checked) return;
+    if (!firstDate) firstDate = it.date;
+    var rec;
+    if (it.kind === "event") {
+      if (clashesWithEvents(it.date, it.dstart, it.dend, "") || clashesInBatch(i)) clashN++;
+      rec = { id: uid(), title: it.title, date: it.date, tag: it.tag,
+        start: it.dstart, end: it.dend, note: "", done: false, src: BATCH.src };
+      S.events.push(rec);
+      made.push({ kind: "event", title: rec.title, date: rec.date, start: rec.start,
+                  end: rec.end, tag: rec.tag, refId: rec.id });
+    } else {
+      rec = { id: uid(), title: it.title, status: "todo",
+        pri: it.pri || "mid", due: it.date, tag: it.tag, note: "",
+        created: Date.now(), src: BATCH.src };
+      S.matters.unshift(rec);
+      made.push({ kind: "matter", title: rec.title, date: rec.due, tag: rec.tag, refId: rec.id });
+    }
+    n++;
+  });
+  closeMask("bdMask");
+  // 一条都没勾也算一次录入：留底原文 + 「0 条安排」，正好用来核验「我说了但没落上」
+  if (BATCH.raw) { logInput(BATCH.raw, BATCH.src, made); BATCH.raw = ""; }
+  if (!n) return;
+  if (firstDate) S.selected = firstDate;
+  save(); renderAll();
+  toast("已加入 " + n + " 条" + (clashN ? "，" + clashN + " 条与已有日程时间重叠" : ""));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   录入历史：把原始输入留底，事后能核验「我说的话被拆成了什么」。
+   只存原文 + 落库结果摘要（含 refId），不存解析中间态 —— 中间态是实现的私事。
+   ═══════════════════════════════════════════════════════════════════════════ */
+var HIST_MAX = 60;
+var histOpen = {};
+
+function logInput(text, src, items){
+  text = String(text == null ? "" : text).trim();
+  if (!text) return;
+  if (!S.inputs) S.inputs = [];
+  S.inputs.unshift({
+    id: uid(), text: text, at: Date.now(), src: src === "voice" ? "voice" : "manual",
+    items: (items || []).map(function(x){
+      return { kind: x.kind, title: x.title || "", date: x.date || "",
+               start: x.start || "", end: x.end || "",
+               tag: x.tag || "work", refId: x.refId || "" };
+    })
+  });
+  if (S.inputs.length > HIST_MAX) S.inputs.length = HIST_MAX;
+  save();
+  renderHistCount();
+}
+
+function histWhen(at){
+  var d = new Date(at), t = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  var gap = diffDays(todayIso(), iso(d));
+  if (gap === 0) return "今天 " + t;
+  if (gap === 1) return "昨天 " + t;
+  if (d.getFullYear() === new Date().getFullYear()) return (d.getMonth() + 1) + "-" + d.getDate() + " " + t;
+  return iso(d) + " " + t;
+}
+
+/* 这条安排现在什么状态：""=还在 / "已删"=删掉了 / "已取消"=留痕作废。
+   核验时要能分清「后来取消了」和「根本没记上」。 */
+function histState(it){
+  if (!it.refId) return "";
+  var pool = it.kind === "event" ? S.events : S.matters;
+  var x = pool.filter(function(y){ return y.id === it.refId; })[0];
+  if (!x) return "已删";
+  var off = it.kind === "event" ? evCanceled(x) : x.status === "canceled";
+  return off ? "已取消" : "";
+}
+
+function renderHist(){
+  var list = document.getElementById("hqList");
+  if (!list) return;
+  var rows = S.inputs || [];
+  if (!rows.length) {
+    list.innerHTML = '<div class="hq-empty">还没有录入记录。<br>在快捷输入里敲一句或者说一句，这里会留底。</div>';
+    return;
+  }
+  list.innerHTML = rows.map(function(h){
+    var n = h.items.length;
+    var body = n
+      ? h.items.map(function(it){
+          var st = histState(it);
+          var tm = it.kind === "event"
+            ? (it.start || "—") + (it.end ? "–" + it.end : "")
+            : "未定时间";
+          return '<div class="hq-row' + (st ? " hq-gone" : "") + '">' +
+            '<span class="hq-t">' + esc(tm) + (it.date ? " · " + esc(it.date.slice(5)) : "") + '</span>' +
+            '<span class="hq-ti">' + esc(it.title) + '</span>' +
+            '<span class="tag ' + esc(it.tag) + '">' + esc(TAGS[it.tag] || "其他") + '</span>' +
+            '<span class="hq-k">' + (it.kind === "event" ? "日程" : "事务") +
+              (st ? " · " + st : "") + '</span>' +
+            '</div>';
+        }).join("")
+      : '<div class="hq-warn">这条没有产生任何安排（全被取消勾选，或只解析出空标题）</div>';
+    return '<div class="hq-item' + (histOpen[h.id] ? " on" : "") + '" data-hq="' + esc(h.id) + '">' +
+      '<div class="hq-head">' +
+        '<span class="hq-arrow">▶</span>' +
+        '<span>' + esc(histWhen(h.at)) + '</span>' +
+        '<span class="hq-src">' + (h.src === "voice" ? "语音" : "手输") + '</span>' +
+        '<span class="hq-n' + (n ? "" : " zero") + '">' + (n ? n + " 条安排" : "0 条安排") + '</span>' +
+      '</div>' +
+      '<div class="hq-text">' + esc(h.text) + '</div>' +
+      '<div class="hq-body">' + body + '</div>' +
+      '</div>';
+  }).join("");
+}
+
+function toggleHist(id){
+  histOpen[id] = !histOpen[id];
+  var el = document.querySelector('[data-hq="' + id + '"]');
+  if (el) el.classList.toggle("on", !!histOpen[id]);
+}
+
+function openHist(){ renderHist(); openMask("hqMask"); }
+
+function renderHistCount(){
+  var el = document.getElementById("histCnt");
+  if (el) el.textContent = (S.inputs || []).length;
+}
+
+var clearArm = 0;
+function clearHist(){
+  var btn = document.getElementById("hqClear");
+  var n = (S.inputs || []).length;
+  if (!n) { toast("还没有历史记录"); return; }
+  if (!clearArm) {
+    clearArm = 1;
+    if (btn) btn.textContent = "再点一次清空";
+    setTimeout(function(){ clearArm = 0; if (btn) btn.textContent = "清空历史"; }, 3000);
+    return;
+  }
+  clearArm = 0;
+  if (btn) btn.textContent = "清空历史";
+  S.inputs = [];
+  histOpen = {};
+  save(); renderHist(); renderHistCount();
+  toast("已清空 " + n + " 条录入历史");
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   事件绑定
+   ═══════════════════════════════════════════════════════════════════════════ */
+document.getElementById("nav").addEventListener("click", function(ev){
+  var b = ev.target.closest(".nav-btn");
+  if (b) go(b.dataset.view);
+});
+
+document.body.addEventListener("click", function(ev){
+  var g = ev.target.closest("[data-goto]");
+  if (g) { go(g.dataset.goto); return; }
+
+  var t = ev.target.closest("[data-toggle]");
+  if (t) { ev.stopPropagation(); toggleMatter(t.dataset.toggle); return; }
+
+  /* 取消 / 恢复一次安排：记录留着，只是标记作废（不占时间、不算冲突） */
+  var ce = ev.target.closest("[data-cancelev]");
+  if (ce) {
+    ev.stopPropagation();
+    var ce0 = S.events.filter(function(x){ return x.id === ce.dataset.cancelev; })[0];
+    if (ce0) {
+      var nowOff = !evCanceled(ce0);
+      ce0.status = nowOff ? "canceled" : "on";
+      save(); renderAll();
+      toast((nowOff ? "已取消：" : "已恢复：") + ce0.title.slice(0, 16));
+    }
+    return;
+  }
+
+  var del = ev.target.closest("[data-delev]");
+  if (del) {
+    var id = del.dataset.delev;
+    S.events = S.events.filter(function(x){ return x.id !== id; });
+    save(); renderAll(); toast("日程已删除（要留痕作废请用「取消」）"); return;
+  }
+
+  var evt = ev.target.closest("[data-evid]");
+  if (evt) { openEvent(evt.dataset.evid); return; }
+
+  var m = ev.target.closest(".matter");
+  if (m) { openMatter(m.dataset.id); return; }
+
+  var c = ev.target.closest("[data-close]");
+  if (c) { closeMask(c.dataset.close); return; }
+
+  var mask = ev.target.classList && ev.target.classList.contains("mask");
+  if (mask) { ev.target.classList.remove("on"); return; }
+});
+
+/* 日历 */
+document.getElementById("calGrid").addEventListener("click", function(ev){
+  var d = ev.target.closest("[data-day]");
+  if (!d) return;
+  S.selected = d.dataset.day;
+  var p = parseIso(S.selected);
+  S.month = p.getFullYear() + "-" + pad(p.getMonth()+1);
+  save(); renderCalendar();
+});
+document.getElementById("calPrev").addEventListener("click", function(){ shiftMonth(-1); });
+document.getElementById("calNext").addEventListener("click", function(){ shiftMonth(1); });
+document.getElementById("calToday").addEventListener("click", function(){
+  S.selected = todayIso();
+  S.month = todayIso().slice(0, 7);
+  save(); renderCalendar();
+});
+function shiftMonth(n){
+  var b = S.month ? parseIso(S.month + "-01") : new Date();
+  b.setDate(1); b.setMonth(b.getMonth() + n);
+  S.month = b.getFullYear() + "-" + pad(b.getMonth()+1);
+  save(); renderCalendar();
+}
+
+/* 快捷输入 */
+document.getElementById("quickInput").addEventListener("keydown", function(ev){
+  if (ev.key === "Enter") submitQuick(this);
+});
+document.getElementById("mQuick").addEventListener("keydown", function(ev){
+  if (ev.key === "Enter") submitQuick(this);
+});
+
+/* 日程弹窗里的「取消这次安排 / 恢复」*/
+document.getElementById("evCancel").addEventListener("click", function(){
+  var id = this.dataset.evid;
+  if (!id) return;
+  var e = S.events.filter(function(x){ return x.id === id; })[0];
+  if (!e) return;
+  var nowOff = !evCanceled(e);
+  e.status = nowOff ? "canceled" : "on";
+  save(); closeMask("evMask"); renderAll();
+  toast((nowOff ? "已取消：" : "已恢复：") + e.title.slice(0, 16));
+});
+
+/* 录入历史 */
+document.getElementById("btnHist").addEventListener("click", openHist);
+document.getElementById("hqClear").addEventListener("click", function(ev){
+  ev.stopPropagation(); clearHist();
+});
+document.getElementById("hqList").addEventListener("click", function(ev){
+  var it = ev.target.closest("[data-hq]");
+  if (it) toggleHist(it.dataset.hq);
+});
+/* 麦克风：在捕获阶段拦下，免得被 body 上的「点空白处关弹窗」先吃掉 */
+document.addEventListener("click", function(ev){
+  var b = ev.target && ev.target.closest ? ev.target.closest("[data-mic]") : null;
+  if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  toggleVoice(b, document.getElementById(b.dataset.mic));
+}, true);
+document.getElementById("mSearch").addEventListener("input", renderMatters);
+document.getElementById("mFilter").addEventListener("click", function(ev){
+  var b = ev.target.closest("button[data-f]");
+  if (!b) return;
+  this.querySelectorAll("button").forEach(function(x){ x.classList.remove("on"); });
+  b.classList.add("on");
+  renderMatters();
+});
+
+/* 新建按钮：按当前视图决定建什么 */
+document.getElementById("btnNew").addEventListener("click", function(){
+  if (current === "agenda") openEvent();
+  else if (current === "matters") { go("matters"); document.getElementById("mQuick").focus(); }
+  else if (current === "ai") { window.open("/workspace/chats/new", "_blank", "noopener"); }
+  else openEvent();
+});
+document.getElementById("btnAddEvent").addEventListener("click", function(){ openEvent(); });
+document.getElementById("btnAiHandoff").addEventListener("click", function(){ go("ai"); });
+
+/* 弹窗保存 */
+document.getElementById("evSave").addEventListener("click", saveEvent);
+document.getElementById("mtSave").addEventListener("click", saveMatter);
+document.getElementById("mtDelete").addEventListener("click", deleteMatter);
+document.getElementById("mtCancel").addEventListener("click", toggleMatterCancel);
+document.getElementById("bdSave").addEventListener("click", saveBatch);
+
+/* AI 工具条 */
+document.getElementById("aiReload").addEventListener("click", function(){
+  document.getElementById("aiFrame").src = "/workspace/chats/new?t=" + Date.now();
+  toast("已刷新 AI 面板");
+});
+
+/* 内外同源，所以这里写的 localStorage 就是内嵌面板自己读的那份：
+   next-themes 读 `theme`，皮肤层读下面这个皮肤键。改完重载 iframe 即可生效。
+   注：皮肤键的字面量是跨应用约定，不能改，否则皮肤切换会静默失效。 */
+function syncAiPrefs(theme, skin, msg){
+  try {
+    localStorage.setItem("theme", theme);
+    localStorage.setItem("deerflow.skin", skin);
+  } catch (e) {}
+  document.getElementById("aiFrame").src = "/workspace/chats/new?t=" + Date.now();
+  toast(msg);
+}
+document.getElementById("aiThemeDark").addEventListener("click", function(){
+  syncAiPrefs("dark", "default", "AI 面板已切深色");
+});
+document.getElementById("aiThemeQitian").addEventListener("click", function(){
+  syncAiPrefs("dark", "qitian", "AI 面板已切齐天");
+});
+
+/* 沉浸模式 */
+function setImmersive(on){
+  document.querySelector(".app").classList.toggle("immersive", on);
+  var b = document.getElementById("aiFull");
+  if (b) b.textContent = on ? "退出沉浸" : "沉浸";
+}
+document.getElementById("aiFull").addEventListener("click", function(){
+  setImmersive(!document.querySelector(".app").classList.contains("immersive"));
+});
+document.getElementById("aiOpen").addEventListener("click", function(){
+  window.open("/workspace/chats/new", "_blank", "noopener");
+});
+
+/* 键盘 */
+document.addEventListener("keydown", function(ev){
+  if (ev.key === "Escape") {
+    var open = document.querySelectorAll(".mask.on");
+    if (open.length) {
+      open.forEach(function(m){ m.classList.remove("on"); });
+      return;
+    }
+    if (document.querySelector(".app").classList.contains("immersive")) {
+      setImmersive(false);
+      return;
+    }
+    return;
+  }
+  var tag = (ev.target.tagName || "").toLowerCase();
+  var typing = tag === "input" || tag === "textarea" || tag === "select";
+  if (ev.altKey && /^[1-5]$/.test(ev.key)) {
+    ev.preventDefault();
+    go(["overview","agenda","matters","ai","intel"][+ev.key - 1]);
+    return;
+  }
+  if (typing) return;
+  if (ev.key === "/") { ev.preventDefault(); document.getElementById("mSearch").focus(); }
+  if (ev.key === "n" || ev.key === "N") { ev.preventDefault(); document.getElementById("btnNew").click(); }
+});
+
+/* 时钟 */
+function tick(){
+  var d = new Date();
+  var hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  var ss = pad(d.getSeconds());
+  document.getElementById("clock").innerHTML = hm + "<b>:</b>" + ss;
+  document.getElementById("bigTime").innerHTML = hm + "<small>" + ss + "</small>";
+}
+tick(); setInterval(tick, 1000);
+setInterval(function(){ if (current === "overview") renderOverview(); }, 60000);
+
+/* 启动 */
+purgeDemo();   // 不再灌示例；顺手把旧版留下的无出处示例清掉
+save();
+renderAll();
+paintAccount();   // 先按「未登录」画，问过平台再改（probe 未回来不显示提示条，避免闪）
+authBoot();
+
+/* 支持桌面快捷方式直接落到某个视图：/assistant/?v=agenda
+   （manifest 的 shortcuts 用的就是这个参数） */
+(function(){
+  var v = new URLSearchParams(location.search).get("v");
+  if (v && VIEW_META[v]) go(v);
+})();
+
+/* PWA：装成桌面客户端（浏览器「安装应用」）。file:// 下跳过，避免报错。 */
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("./sw.js").catch(function(){});
+  });
+}
+</script>
+</body>
+</html>

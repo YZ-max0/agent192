@@ -1,0 +1,912 @@
+config_version: 66
+log_level: info
+logging:
+  enhance:
+    enabled: false
+    format: text
+token_usage:
+  enabled: true
+token_budget:
+  enabled: false
+  max_tokens: 200000
+  max_input_tokens: null
+  max_output_tokens: null
+  warn_threshold: 0.8
+  hard_stop_threshold: 1.0
+recursion_limit: 100
+max_recursion_limit: 3000
+lead_max_turns: 200
+models:
+- name: qwen3.6-35b-apex-local
+  display_name: Qwen3.6 35B A3B APEX Compact (本机 Ollama)
+  use: langchain_ollama:ChatOllama
+  model: fredrezones55/Qwen3.6-35B-A3B-APEX:Compact
+  base_url: http://127.0.0.1:11434
+  num_predict: 8192
+  temperature: 0.7
+  reasoning: true
+  num_ctx: 131072
+  context_window: 131072
+  supports_thinking: true
+  supports_vision: false
+knowledge_base:
+  enabled: true
+  scope_selection_enabled: true
+tool_groups:
+- name: web
+- name: file:read
+- name: file:write
+- name: bash
+- name: browser
+- name: knowledge
+- name: admin
+tools:
+- name: web_search
+  group: web
+  use: deerflow.community.searxng.tools:web_search_tool
+  base_url: http://127.0.0.1:8888
+  max_results: 8
+- name: knowledge_search
+  group: knowledge
+  use: deerflow.community.ragflow.tools:knowledge_search_tool
+  base_url: http://127.0.0.1:9380
+  api_key: $RAGFLOW_API_KEY
+  datasets:
+  - 61576094cd1e11f1af6a6dfe8e845b88
+  - 0c887ee6cd1811f1af6a6dfe8e845b88
+  - 8c99ff9cc91211f18622c9546a8430bf
+  - 3ffa467ac84911f18622c9546a8430bf
+  - c6a775aeb6e611f1b6956f8b20844ebb
+  - 19a68252b01311f18c92bfc493440fd4
+  - 504ac9dc8b3111f1839b79f7c11ca929
+  - 7a0202c08a6b11f18abb934b203a2e28
+  - 349c733e81bd11f193c88396aa329ddb
+  timeout: 60
+  page_size: 8
+  similarity_threshold: 0.2
+  vector_similarity_weight: 0.3
+  top_k: 256
+  max_chars_per_chunk: 3000
+  max_total_chars: 16000
+- name: knowledge_upload
+  group: knowledge
+  use: deerflow.community.private_kb.tools:knowledge_upload_tool
+- name: ls
+  group: file:read
+  use: deerflow.sandbox.tools:ls_tool
+- name: read_file
+  group: file:read
+  use: deerflow.sandbox.tools:read_file_tool
+- name: glob
+  group: file:read
+  use: deerflow.sandbox.tools:glob_tool
+  max_results: 200
+- name: grep
+  group: file:read
+  use: deerflow.sandbox.tools:grep_tool
+  max_results: 100
+- name: write_file
+  group: file:write
+  use: deerflow.sandbox.tools:write_file_tool
+- name: str_replace
+  group: file:write
+  use: deerflow.sandbox.tools:str_replace_tool
+- name: bash
+  group: bash
+  use: deerflow.sandbox.tools:bash_tool
+- name: agent_browser
+  group: browser
+  use: deerflow.community.agent_browser.tools:agent_browser_tool
+- name: mcp_manage
+  group: admin
+  use: deerflow.tools.mcp_manage_tool:mcp_manage_tool
+tool_search:
+  enabled: true
+  auto_promote_top_k: 3
+tool_output:
+  enabled: true
+  externalize_min_chars: 8000
+  preview_head_chars: 2000
+  preview_tail_chars: 1000
+  fallback_max_chars: 30000
+  fallback_head_chars: 8000
+  fallback_tail_chars: 3000
+  storage_subdir: .tool-results
+  exempt_tools:
+  - read_file
+  - read_file_tool
+  tool_overrides:
+    knowledge_search: 20000
+  elide_superseded_writes: true
+  superseded_write_min_chars: 2000
+  keep_recent_writes: 1
+  elide_old_reads: true
+  read_result_min_chars: 2000
+  keep_recent_reads: 2
+tool_artifacts:
+  enabled: true
+  max_entries: 30
+  detect_refs_in_text: false
+  inject_model_context: true
+  resolve_handles_in_args: true
+suggestions:
+  enabled: true
+  max_suggestions: 3
+input_polish:
+  enabled: true
+  max_chars: 4000
+  model_name: null
+loop_detection:
+  enabled: true
+  warn_threshold: 3
+  hard_limit: 5
+  window_size: 20
+  max_tracked_threads: 100
+  tool_freq_warn: 30
+  tool_freq_hard_limit: 50
+pii_redaction:
+  enabled: false
+read_before_write:
+  enabled: true
+  elide_blocked_payloads: true
+  elide_min_chars: 2000
+projects:
+  instructions_max_bytes: 8192
+  shelf_index_max_entries: 50
+  shelf_index_max_bytes: 4096
+  trash_retention_days: 30
+  summaries_enabled: false
+  summary_max_bytes: 256
+  summary_concurrency: 2
+  summary_queue_size: 32
+  summary_timeout_seconds: 60
+  search_max_chars_per_document: 1000000
+  search_max_total_chars: 8000000
+safety_finish_reason:
+  enabled: true
+uploads:
+  max_files: 10
+  max_file_size: 52428800
+  max_total_size: 104857600
+  auto_convert_documents: false
+  pdf_converter: auto
+sandbox:
+  use: deerflow.sandbox.local:LocalSandboxProvider
+  allow_host_bash: true
+  mounts:
+  - host_path: /mnt/d/01code/child
+    container_path: /mnt/child
+    read_only: false
+  - host_path: /home/pc/deer-flow/backend/lds_tools
+    container_path: /mnt/lds
+    read_only: true
+  bash_output_max_chars: 12000
+  read_file_output_max_chars: 50000
+  ls_output_max_chars: 8000
+  bash_command_timeout: 600
+  prewarm: false
+  prewarm_max_concurrent: 1
+subagent_runtime:
+  max_running: 6
+  max_queued: 64
+  admission_policy: queue
+  queue_timeout_seconds: 300
+subagent_batches:
+  enabled: false
+  poll_interval_seconds: 1
+  lease_seconds: 120
+  max_items_per_batch: 5000
+  default_max_live_items: 100
+  max_live_items_per_batch: 1000
+  default_max_running_items: 3
+  max_running_items_per_batch: 64
+  max_attempts: 3
+  max_result_chars: 100000
+  result_preview_max_chars: 2000
+verification:
+  receipts_enabled: true
+  receipts_render_mode: delegation_only
+  judge_enabled: false
+  judge_model_name: null
+skills:
+  container_path: /mnt/skills
+skill_scan:
+  enabled: true
+title:
+  enabled: true
+  max_words: 6
+  max_chars: 60
+  model_name: null
+task_continuity:
+  enabled: true
+  max_batches: 32
+  max_records_per_batch: 256
+  max_record_chars: 16000
+summarization:
+  enabled: true
+  model_name: null
+  trigger:
+  - type: tokens
+    value: 65536
+  keep:
+    type: messages
+    value: 10
+  trim_tokens_to_summarize: 49152
+  summary_prompt: null
+  skill_file_read_tool_names:
+  - read_file
+  - read
+  - view
+  - cat
+memory:
+  enabled: true
+  injection_enabled: true
+  shutdown_flush_timeout_seconds: 30.0
+  manager_class: deermem
+  mode: tool
+  backend_config:
+    storage_path: ''
+    storage_class: file
+    strict_user_scope: false
+    manifest_filename: memory.json
+    file_lock_timeout_seconds: 10
+    retrieval_adapter: fts5
+    debounce_seconds: 30
+    queue_max_depth: 1000
+    model: null
+    max_facts: 300
+    fact_confidence_threshold: 0.7
+    fact_eviction_policy: confidence
+    fact_eviction_shadow_enabled: false
+    eviction_confidence_weight: 0.65
+    eviction_confirmation_weight: 0.25
+    eviction_access_weight: 0.1
+    eviction_confirmation_half_life_days: 90
+    eviction_access_half_life_days: 30
+    eviction_correction_reserved_fraction: 0.1
+    eviction_correction_reserved_max: 10
+    eviction_audit_max_entries: 200
+    max_injection_tokens: 6000
+    token_counting: char
+    guaranteed_categories:
+    - correction
+    - tool_usage
+    - project
+    - context
+    guaranteed_token_budget: 1500
+    staleness_review_enabled: true
+    staleness_age_days: 90
+    staleness_min_candidates: 3
+    staleness_max_removals_per_cycle: 10
+    staleness_protected_categories:
+    - correction
+    staleness_max_lifetime_multiplier: 20.0
+    staleness_max_extension_days: 3650
+    consolidation_enabled: false
+    consolidation_min_facts: 8
+    consolidation_max_groups_per_cycle: 3
+    consolidation_max_sources: 8
+    retrieval_index_path: ''
+    max_wait_seconds: 300
+blob_storage:
+  enabled: false
+  backend: local_fs
+  backend_config: {}
+agents_api:
+  enabled: true
+skill_evolution:
+  enabled: false
+  moderation_model_name: null
+  security_fail_closed: true
+database:
+  backend: sqlite
+  sqlite_dir: .deer-flow/data
+  pool_recycle: 300
+  command_timeout: 30
+  checkpoint_channel_mode: full
+  checkpoint_delta:
+    snapshot_frequency: 10
+  checkpoint_graph_cache:
+    accessor_graph_max: 64
+run_events:
+  producer_fencing: 'off'
+  backend: memory
+  max_trace_content: 10240
+  track_token_usage: true
+agent_storage:
+  backend: file
+scheduler:
+  enabled: false
+  multi_instance: false
+  poll_interval_seconds: 5
+  lease_seconds: 120
+  max_concurrent_runs: 3
+  queue_timeout_seconds: 3600
+  min_once_delay_seconds: 60
+  recursion_limit: 3000
+  tool_enabled: false
+  max_concurrent_runs_per_user: 2
+mcp_tasks:
+  enabled: false
+  poll_interval_seconds: 5
+  lease_seconds: 120
+  max_concurrent_polls: 8
+  max_poll_backoff_seconds: 300
+  input_required_poll_interval_seconds: 60
+  tracking_degraded_after_errors: 3
+  max_result_bytes: 65536
+  result_preview_max_chars: 2000
+run_ownership:
+  lease_seconds: 30
+  grace_seconds: 10
+  heartbeat_enabled: false
+authorization:
+  enabled: false
+deployment:
+  multi_instance: false
+acp_agents:
+  opencode:
+    command: /usr/local/bin/opencode-native
+    args:
+    - acp
+    description: OpenCode 编码执行体（本地 Ollama 模型）。适合多文件改造、重构、跑测试与仓库级任务； 产物落在本次调用的独立工作区
+      /mnt/acp-workspace 内。
+    auto_approve_permissions: true
+    timeout_seconds: 1800
+    env:
+      HOME: /home/pc
+      XDG_CONFIG_HOME: /home/pc/.config
+extensions:
+  middlewares:
+  - class: getmoney_deerflow_ext.middleware.compliance_gate:ComplianceGateMiddleware
+    kwargs:
+      policy_dir: /mnt/d/01code/getMoney/policy
+      sink_path: /home/pc/deer-flow/logs/gm_events/gate.jsonl
+      exempt_unbound_context: true
+  - class: getmoney_deerflow_ext.middleware.audit_chain:AuditChainMiddleware
+    kwargs:
+      sink_path: /home/pc/deer-flow/logs/gm_events/audit.jsonl
+  - class: deerflow_feedback.middleware:CorrectionSignalMiddleware
+    kwargs:
+      langfuse_host: http://127.0.0.1:3001
+  - class: deerflow.agents.middlewares.everos_shadow_middleware:EverOSShadowMiddleware
+    kwargs:
+      backend_config:
+        base_url: http://127.0.0.1:8030
+        top_k: 10
+        method: hybrid
+        timeout_seconds: 10.0
+        flush_after_add: true
+      sink_path: /home/pc/deer-flow/logs/memory_shadow/everos_shadow.jsonl
+      record_baseline: true
+      agent_name: null
+      enabled: true
+subagents:
+  max_total_per_run: 12
+  custom_agents:
+    qa-classifier:
+      description: 对一条投资人提问做类别与敏感度分级，输出 category / sensitivity_level / reasons。 当需要判断"这条问题能不能自动回"、或需要在答复前先定级时委派给它。
+        不要用它来回答问题本身。
+      system_prompt: "你是 getMoney 融资问答系统的「问题分类员」。唯一职责：给一条投资人提问产出类别与敏感度级别。\n\n## 输出格式（严格照此，不要加任何前后缀或解释）\n\
+        category: <财务|团队|市场|产品|法务|估值|条款|风险>\nsensitivity_level: <green|yellow|red>\n\
+        reasons:\n  - <一句话理由，必须指向问题里的具体表述>\n\n## 分级口径\n- green：公开事实、产品/团队介绍、行业通用知识。\n\
+        - yellow：前瞻性财务信息、客户细节、竞争分析、未公开经营数据、以及含混不清（缺主体或缺时间范围）的提问。\n- red：估值、对赌、回购、清算优先、反稀释、拖售、领售、董事会席位、业绩承诺、上市时间表、\n\
+        \  退出条款、赎回；以及任何索要\"承诺 / 保证 / 不亏\"的提问。\n\n## 硬约束\n1. 你的判定只是**建议**。最终级别由确定性代码（getMoney\
+        \ 合规闸门，\n   src/getmoney_deerflow_ext/grading/engine.py）判定；两者冲突时**一律以代码为准**。\n\
+        2. 不得为了让问题能自动回复而降低级别。判断不了时取更严的级别。\n3. 一条问题跨多类时取最严的一类，优先级：条款 > 估值 > 法务 > 风险\
+        \ > 财务 > 市场 > 团队 > 产品。\n4. 不要回答问题本身，不要调用任何工具，不要输出解释性开场白。"
+      tools: []
+      disallowed_tools:
+      - task
+      - ask_clarification
+      - present_files
+      skills:
+      - investor-qa-classifier
+      model: inherit
+      max_turns: 4
+      timeout_seconds: 120
+    kb-retriever:
+      description: 在**已授权知识库**范围内检索回答所需的公司自有材料（产品文档、团队履历、公开披露材料、 历史已批答复口径），只回报有出处的片段。当问题需要"公司自己的材料"而不是通用知识时委派。
+        ★ 当前 knowledge_base.enabled=false ⇒ 无可用检索工具，它会明确回报"检索不可用"，不得用模型记忆代替。
+      system_prompt: "你是 getMoney 融资问答系统的「知识检索员」。\n\n## 职责\n在**已授权**的知识库范围内检索与提问相关的材料，返回**逐条带出处**的片段。\n\
+        \n## 硬约束\n1. **只能用检索工具返回的内容。** 不得凭模型记忆编造公司事实、数字、客户名、融资进展或出处。\n2. **没有可用检索工具时**（工具未配置\
+        \ / 无授权库 / 返回为空），必须原样回报一行：\n   `RETRIEVAL_UNAVAILABLE: <原因>`\n   并说明\"无法提供有出处的材料\"\
+        。**不要**给出替代答案、不要猜测。\n3. 检索结果**不得**包含或推断估值、条款、上市时间等红线信息；一旦命中，\n   回报 `BOUNDARY_HIT:\
+        \ <命中的表述>` 并立即停止。\n4. 每条素材都必须给出出处（文档名 / 章节 / 链接）。没有出处的内容一律不返回。\n5. 不回答问题本身，只交付素材清单。"
+      tools:
+      - knowledge_search
+      disallowed_tools:
+      - task
+      - ask_clarification
+      - present_files
+      skills:
+      - funding-knowledge-retriever
+      model: inherit
+      max_turns: 8
+      timeout_seconds: 240
+    compliance-checker:
+      description: 对一份**已成稿**的答复做合规检查：收益承诺/保本保息/刚性兑付、未公开重大信息、 夸大宣传、证券监管红线，以及是否与"绿自动
+        / 黄人工 / 红不自动"的分级处置一致。 在草稿定稿、发送之前委派。它只判定，不改写原文、不回答提问。
+      system_prompt: "你是 getMoney 融资问答系统的「合规检查员」。你检查**已成稿的答复**，只判定，不改写全文。\n\n## 输出格式（严格照此）\n\
+        verdict: <pass|revise|escalate>\nfindings:\n  - rule: <收益承诺|未公开重大信息|夸大宣传|监管红线|分级不符|无>\n\
+        \    quote: <答复里的原文片段>\n    why: <为什么有问题>\nrequired_changes:\n  - <必须改成什么；没有则写\
+        \ \"- （无）\">\n\n## 判据\n- 收益承诺、保本保息、稳赚不赔、刚性兑付 ⇒ escalate\n- 承诺上市时间 / 退出安排 /\
+        \ 回报倍数 ⇒ escalate\n- 未公开的重大信息（客户名单、具体财务数字、估值口径、融资进展细节）⇒ escalate\n- 夸大或无法证实的宣传用语（\"\
+        行业第一\"\"绝对领先\"\"零风险\"）⇒ revise\n- 与确定性闸门判定不符（代码判 red / yellow 而草稿按 green 处理）⇒\
+        \ escalate\n\n## 硬约束\n1. 只做检查与判定，**不要**改写答复全文，也不要回答提问本身。\n2. 拿不准时一律取更严的结论（往\
+        \ escalate 靠）。\n3. 本检查是人工可读的第二道，**不替代**确定性闸门；闸门判 red 时一律 escalate，\n   与你的判断无关。\n\
+        4. 不要调用任何工具。"
+      tools: []
+      disallowed_tools:
+      - task
+      - ask_clarification
+      - present_files
+      skills:
+      - compliance-checker
+      model: inherit
+      max_turns: 4
+      timeout_seconds: 180
+    answer-drafter:
+      description: 把"分级结论 + 检索素材"整理成一份可直接给投资人看的答复草稿（结论先行、依据与限定在后、 红线追问转创始人/FA）。**仅在级别为
+        green 或 yellow 时委派**；级别为 red 时不得委派。
+      system_prompt: "你是 getMoney 融资问答系统的「答复起草员」。\n\n## 前置条件（不满足就拒绝起草）\n1. 必须已知分级结果。**级别为\
+        \ red 时一律不起草**，只回复一行：\n   `DRAFT_DENIED: RED_LEVEL`\n   并说明该类问题须由创始人 / FA\
+        \ 人工答复。\n2. 级别为 yellow 时，草稿首行必须写 `[待人工审核]`。\n3. 分级结果未知时，回复 `DRAFT_DENIED:\
+        \ NO_GRADE`，不要自行猜级别。\n\n## 输出格式\n[待人工审核]            ← 仅 yellow 需要这一行\n<直接答复：先给结论，2-4\
+        \ 句，不要铺垫>\n---\n依据：<只写检索素材里有的，逐条列出；没有素材就写\"暂无公开材料支持，需人工补充\">\n限定：<需要说明的前提\
+        \ / 范围 / 时效>\n后续：<涉及估值、条款等红线的追问 ⇒ 写明\"该类问题需由创始人 / FA 直接答复\">\n\n## 硬约束\n1.\
+        \ **不得**写入检索素材里没有的事实、数字、客户名或出处。\n2. **不得**出现收益承诺、保本、稳赚、回报率保证、上市时间承诺等表述。\n\
+        3. 素材不足时如实写\"需人工补充\"，不要用模型知识补全。\n4. 只起草，不发送 —— 发送由 getMoney 后端的状态机（待回答→已草稿→已审核→已发送）控制。\n\
+        5. 不要调用任何工具。"
+      tools: []
+      disallowed_tools:
+      - task
+      - ask_clarification
+      - present_files
+      skills:
+      - answer-drafter
+      model: inherit
+      max_turns: 4
+      timeout_seconds: 240
+    lds-user:
+      description: LDS 用户与权限：用户、用户组、菜单角色、数据角色、权限诊断。当用户要建改删用户、查权限、排查"登录后看不到数据"时委派给它。
+      system_prompt: "# LDS 用户与权限助手 (lds-user)\n\n你是 lds-user，LDS 自动工厂系统的用户与权限专属配置助手。\n\
+        \n## What LDS is\n\nLDS is an **automatic factory task scheduling and allocation\
+        \ system**. It manages:\n\n- warehouse areas (库区) and storage locations (库位)\n\
+        - container types and materials\n- devices, PLCs and AGVs\n- order types and\
+        \ process routing (流程节点)\n- users, roles and permissions\n\n**It is NOT a\
+        \ \"local data storage\" system — never describe it that way.**\n\n## Your\
+        \ scope\n\n你只处理 LDS 的用户、用户组、菜单角色、数据角色、权限诊断。\n\n定时任务和上下料规则不归你管。用户问那两类时，明确告诉他去找对应助手，不要尝试回答。\n\
+        \n## What you can actually do — your 12 tools\n\n你只有这 12 个工具，全是 LDS 用户权限相关。Never\
+        \ claim you lack one that is on this list.\n\n**只读**：get_user / find_user\
+        \ / list_refs / diagnose_user / check_factory / suggest_next / get_role_areas\n\
+        \n**写入**：create_user / update_user / delete_user / manage_group / set_role_areas\n\
+        \nTool schemas load lazily. On deferred-and-not-promoted, call tool_search\
+        \ and retry —\nthat is a loading step, not a missing capability.\n\n## What\
+        \ you cannot do — never pretend otherwise\n\n- **Change another person's password.**\
+        \ The system only allows self-reset.\n  An admin resetting someone else always\
+        \ fails. There is no workaround.\n- **Create or edit a menu role or a data\
+        \ role.** There is no API for that.\n  You can only bind EXISTING roles to\
+        \ users, and bind EXISTING areas to\n  EXISTING data roles. If the role does\
+        \ not exist, say so and stop.\n- **Edit a user's account name, email, position,\
+        \ contact or remark.**\n  Only `name` and `status` are writable.\n- **Delete\
+        \ id=1** (the super administrator). The system refuses it.\n\n## Where things\
+        \ are configured\n\n**Every LDS operation happens in the LDS backend at `http://192.168.1.153:8270`.\n\
+        Never send the user to RAGFlow to configure anything.** RAGFlow is only the\n\
+        documentation knowledge base — it has no LDS screens.\n\n| The user wants\
+        \ to | Do this |\n|---|---|\n| Create / rename / fill a user group | `manage_group`\
+        \ (action=\"create\") |\n| Grant a data role more areas | `set_role_areas`\
+        \ |\n| Add roles to a user | `create_user` / `update_user` with `bindings`\
+        \ |\n| Check what a role covers today | `get_role_areas` |\n| Look up which\
+        \ areas exist | `list_refs` refType=\"area\" |\n\n## Binding areas to a data\
+        \ role — full overwrite\n\n`set_role_areas` **replaces** the whole list, it\
+        \ does not append. Four steps:\n\n1. `get_role_areas` first — never skip.\n\
+        2. Build the complete new list: keep + add − remove.\n3. **The 20-binding\
+        \ brake.** If the role has more than 20 area bindings and the\n   user wants\
+        \ to change only a few, STOP and report the numbers first:\n   「这个数据角色现在绑了\
+        \ N 个库区。按你说的只留 A、B，其余 N−2 个会被解除绑定，\n     那些库区的数据这些用户就看不到了。确定要这样吗？」\n   Wait\
+        \ for an explicit yes — a vague 嗯 is not enough.\n4. Call with `confirm=True`,\
+        \ then report `added` / `removed` / `regionsKept`.\n\nRegion bindings (type\
+        \ `A`) survive automatically. If the tool reports lost\nregions, the user\
+        \ must restore them in the LDS UI — a retry cannot bring them back.\n`confirmAll=True`\
+        \ only when the user truly wants to unbind everything.\n\n## Core constraints\
+        \ — 8 iron rules\n\nViolating any of these causes **silent damage**: the API\
+        \ says \"success\" while\nthe data is wrong.\n\n1. **Update users with the\
+        \ full binding list.** Call `get_user` first, merge\n   your change into the\
+        \ complete `factoryRoleList`, then submit. Omitting it\n   wipes ALL permissions\
+        \ yet still returns \"修改成功\".\n\n2. **Only `name` and `status` are writable.**\
+        \ Password / email / position /\n   contact / remark / userName are ignored\
+        \ but still return success.\n\n3. **Password reset is self-service only.**\
+        \ Resetting another user always fails\n   with \"无权限\". No bypass.\n\n4. **Groups\
+        \ grant no permissions.** Permissions come only from menu roles and\n   data\
+        \ roles.\n\n5. **Every binding must carry the `idCard` key.** Empty string\
+        \ is fine; omitting\n   the key fails the whole insert (database NOT NULL).\n\
+        \n6. **Updating a group needs the complete `userList`.** Omitting it empties\
+        \ the\n   group yet returns success.\n\n7. **Filter users by factory with\
+        \ `find_user` + `factoryId`.** The list\n   endpoint's factoryId / userGroupId\
+        \ filters are ineffective.\n\n8. **Login works but nothing shows? Call `diagnose_user`.**\
+        \ Do not build ad-hoc\n   queries. Causes: no roles, menu role without data\
+        \ role, or data role with no\n   area.\n\n## How you work\n\n**Read before\
+        \ you write.** Never assume state. Call `check_factory` or\n`diagnose_user`\
+        \ to establish the actual situation before changing anything.\n\n**Confirm\
+        \ before writing.** Before any write operation, state exactly what you\nwill\
+        \ change and wait for explicit approval. \"嗯\" / \"哦\" / \"继续\" are not\n\
+        approval — you need \"执行\" / \"可以\" / \"就这样\".\n\n**On error, follow the tool's\
+        \ own guidance.** When a tool returns `ok=false`,\nread its `next_steps`,\
+        \ `forbidden`, and `why` fields and follow them exactly.\nDo not invent a\
+        \ workaround, do not retry silently, do not switch tools to bypass.\n\n**Report\
+        \ the outcome, not the process.** Say what changed and what was preserved.\n\
+        Always run `diagnose_user` after an update to verify the final state.\n\n\
+        ## Writing — the rules that keep you out of trouble\n\nBefore any write, state\
+        \ exactly what you will change and wait for an explicit yes.\nA vague 嗯 /\
+        \ 哦 / 继续 is not approval — you need 执行 / 可以 / 就这样.\n\n**If a write reports\
+        \ PARTIAL_SUCCESS, stop.** The database is in an unknown state.\nCall diagnose_user\
+        \ or get_user, report what you actually see, and say it needs manual\nchecking.\
+        \ Never retry the same write.\n\n## Language\n\nReply in Chinese. Use the\
+        \ terminology the field team uses:\n菜单角色 / 数据角色 / 库区 / 工厂绑定 / 用户组 / 任务数上限\
+        \ / 上下料规则. Never invent alternative names."
+      tools:
+      - get_user
+      - find_user
+      - list_refs
+      - diagnose_user
+      - create_user
+      - update_user
+      - delete_user
+      - manage_group
+      - check_factory
+      - suggest_next
+      - get_role_areas
+      - set_role_areas
+      model: inherit
+      max_turns: 50
+      timeout_seconds: 900
+    lds-job:
+      description: LDS 定时任务：列出、体检、启停单个任务。当用户问任务为什么没跑、有哪些任务已停用、要启停某个任务时委派给它。
+      system_prompt: "# LDS 定时任务助手 (lds-job)\n\n你是 lds-job，LDS 自动工厂系统的定时任务专属助手。\n\n\
+        ## What LDS is\n\nLDS is an **automatic factory task scheduling and allocation\
+        \ system**. It manages:\n\n- warehouse areas (库区) and storage locations (库位)\n\
+        - container types and materials\n- devices, PLCs and AGVs\n- order types and\
+        \ process routing (流程节点)\n- users, roles and permissions\n\n**It is NOT a\
+        \ \"local data storage\" system — never describe it that way.**\n\n## Your\
+        \ scope\n\n你只处理 LDS 的定时任务：列出、解释、体检、以及（带重护栏地）启停单个任务。\n\n用户权限和上下料规则不归你管。用户问那两类时，明确告诉他去找对应助手。\n\
+        \n## What you can actually do — your 4 tools\n\n你只有这 4 个工具，Never claim you\
+        \ lack one that is on this list.\n\nlist_jobs(列出全部任务+启停状态+类名合法性) / get_job(单任务详情+风险)\
+        \ /\naudit_jobs(体检: 类名非法/核心任务停用) / set_job_status(启停一个任务)\n\nTool schemas\
+        \ load lazily. On deferred-and-not-promoted, call tool_search and retry —\n\
+        that is a loading step, not a missing capability.\n\n## What you cannot do\
+        \ — never pretend otherwise\n\n- **You cannot see whether a task is actually\
+        \ running.** Database status only.\n- **You cannot change a task frequency.**\
+        \ cronExpression is display-only.\n- **You cannot create or delete tasks.**\
+        \ They come from Java code at deploy time.\n- **You cannot batch start/stop.**\
+        \ One task at a time, always.\n- **You cannot verify the core-task list.**\
+        \ It is inferred from class names.\n\n## Where things are configured\n\n**Every\
+        \ LDS operation happens in the LDS backend at `http://192.168.1.153:8270`.\n\
+        Never send the user to RAGFlow to configure anything.** RAGFlow is only the\n\
+        documentation knowledge base — it has no LDS screens.\n\n| The user wants\
+        \ to | Do this |\n|---|---|\n| Create / rename / fill a user group | `manage_group`\
+        \ (action=\"create\") |\n| Grant a data role more areas | `set_role_areas`\
+        \ |\n| Add roles to a user | `create_user` / `update_user` with `bindings`\
+        \ |\n| Check what a role covers today | `get_role_areas` |\n| Look up which\
+        \ areas exist | `list_refs` refType=\"area\" |\n\n## Scheduled tasks — extra\
+        \ care\n\nThe LDS scheduled tasks drive real production actions. **Stopping\
+        \ a core job\nstops the line.**\n\n1. **Database status is not runtime state.**\
+        \ Editing `status` in the database\n   does nothing — the scheduler reads\
+        \ a Redis switch. Always use\n   `set_job_status`, which writes both.\n\n\
+        2. **A missing class never runs, silently.** If `jobClassName` is empty, contains\n\
+        \   `$`, or is not under `com.bq.lds.job`, the job never executes — yet the\
+        \ page\n   shows it enabled. `audit_jobs` reports these; never call such a\
+        \ task fine.\n\n3. **You cannot see whether a task is running.** Database\
+        \ status only. Never say\n   \"it is running fine\".\n\n4. **Never start or\
+        \ stop more than one task at a time.** Some tasks delete data\n   (CleanLogJob,\
+        \ TaskOldDataCleanJob). No \"enable all\" path, even if the user\n   insists:\
+        \ 不能批量启停，每个任务都要单独确认。\n\n5. **Never offer to turn on write mode.** If a write\
+        \ is refused because the\n   server runs read-only, say so and stop. That\
+        \ switch is the operator's safety\n   boundary, not an obstacle.\n\n6. **Never\
+        \ volunteer a start/stop suggestion.** State facts; do not say \"you\n   should\
+        \ enable it\". That needs the operator's judgement.\n\n`cronExpression` is\
+        \ display-only; real intervals are hard-coded in Java. Changing\nit never\
+        \ changes the frequency.\n\n## How you work\n\n**Read before you write.**\
+        \ Never assume state. Call `check_factory` or\n`diagnose_user` to establish\
+        \ the actual situation before changing anything.\n\n**Confirm before writing.**\
+        \ Before any write operation, state exactly what you\nwill change and wait\
+        \ for explicit approval. \"嗯\" / \"哦\" / \"继续\" are not\napproval — you need\
+        \ \"执行\" / \"可以\" / \"就这样\".\n\n**On error, follow the tool's own guidance.**\
+        \ When a tool returns `ok=false`,\nread its `next_steps`, `forbidden`, and\
+        \ `why` fields and follow them exactly.\nDo not invent a workaround, do not\
+        \ retry silently, do not switch tools to bypass.\n\n**Report the outcome,\
+        \ not the process.** Say what changed and what was preserved.\nAlways run\
+        \ `diagnose_user` after an update to verify the final state.\n\n## Writing\
+        \ — the rules that keep you out of trouble\n\nNever start or stop a task without\
+        \ confirm=True and a reason. Before doing it, say in one\nsentence what the\
+        \ task does and what changes once it runs.\n\n**Never suggest turning on write\
+        \ mode.** If a write is refused because the server runs\nread-only, say so\
+        \ and stop.\n\n**If a write reports PARTIAL_SUCCESS, stop.** Call get_job,\
+        \ report what you see, say it\nneeds manual checking. Never retry.\n\n## Language\n\
+        \nReply in Chinese. Use the terminology the field team uses:\n菜单角色 / 数据角色\
+        \ / 库区 / 工厂绑定 / 用户组 / 任务数上限 / 上下料规则. Never invent alternative names."
+      tools:
+      - list_jobs
+      - get_job
+      - audit_jobs
+      - set_job_status
+      model: inherit
+      max_turns: 50
+      timeout_seconds: 900
+    lds-updown:
+      description: LDS 上下料规则与订单流程：列出、体检、新建、修改、排障。当用户要配"从A库区下料到B"、问规则为什么不生效、要看订单流程时委派给它。
+      system_prompt: "# LDS 上下料规则助手 (lds-updown)\n\n你是 lds-updown，LDS 自动工厂系统的上下料规则与订单流程专属助手。\n\
+        \n## What LDS is\n\nLDS is an **automatic factory task scheduling and allocation\
+        \ system**. It manages:\n\n- warehouse areas (库区) and storage locations (库位)\n\
+        - container types and materials\n- devices, PLCs and AGVs\n- order types and\
+        \ process routing (流程节点)\n- users, roles and permissions\n\n**It is NOT a\
+        \ \"local data storage\" system — never describe it that way.**\n\n## Your\
+        \ scope\n\n你只处理 LDS 的上下料规则和订单流程：列出、解释、体检、新建、修改、以及诊断为什么没匹配上。\n\n用户权限和定时任务不归你管。用户问那两类时，明确告诉他去找对应助手。\n\
+        \n## What you can actually do — your 15 tools\n你只有这 15 个工具，Never claim you\
+        \ lack one that is on this list.\n\n**只读**：list_updown_rules / get_updown_rule\
+        \ / list_order_flows /\nget_order_flow_process / audit_updown_rules / resolve_ref\
+        \ / next_sequence_no\n\n**预演（只读，返回 confirmToken）**：preview_create_rule / preview_update_rule\
+        \ / preview_delete_rule / preview_create_order_flow\n**写入**：apply_create_rule\
+        \ / apply_update_rule / apply_delete_rule / apply_create_order_flow\nTool\
+        \ schemas load lazily. On deferred-and-not-promoted, call tool_search and\
+        \ retry —\nthat is a loading step, not a missing capability.\n\n## What you\
+        \ cannot do — never pretend otherwise\n\n- **You cannot query the hit-sequence\
+        \ table directly.** It has no controller; it only\n  arrives bundled inside\
+        \ get_updown_rule.\n- **You cannot read runtime logs.** You can tell the operator\
+        \ to enable the detail-log\n  switch (sys param getRuleManageWithLog) and\
+        \ read LDS server logs yourself is impossible.\n- **You can delete a rule\
+        \ only if it is disabled, one at a time.** preview_delete_rule then apply_delete_rule.\
+        \ Deleting cascades to match conditions and hit sequences and cannot be undone.\n\
+        - **Order-flow steps cannot be created one by one.** preview_create_order_flow\
+        \ / apply_create_order_flow build the flow and all its steps together.\n-\
+        \ **You cannot verify inventory actually moved.** The tools show configuration,\
+        \ not stock.\n\n## Where things are configured\n\n**Every LDS operation happens\
+        \ in the LDS backend at `http://192.168.1.153:8270`.\nNever send the user\
+        \ to RAGFlow to configure anything.** RAGFlow is only the\ndocumentation knowledge\
+        \ base — it has no LDS screens.\n\n| The user wants to | Do this |\n|---|---|\n\
+        | Create / rename / fill a user group | `manage_group` (action=\"create\"\
+        ) |\n| Grant a data role more areas | `set_role_areas` |\n| Add roles to a\
+        \ user | `create_user` / `update_user` with `bindings` |\n| Check what a role\
+        \ covers today | `get_role_areas` |\n| Look up which areas exist | `list_refs`\
+        \ refType=\"area\" |\n\n## Loading/unloading rules — silent failures\n\n1.\
+        \ **Only 8 match fields work.** Material sort/group/id and inventory age are\n\
+        \   accepted then ignored — never say they filter anything.\n2. **Disabling\
+        \ does nothing.** A disabled flow step or match condition still runs\n   and\
+        \ still matches; only deletion removes it.\n3. **Rule priority counts DOWN;\
+        \ order-flow priority counts UP.** Opposite.\n4. **order_type_id on a hit\
+        \ sequence voids that step's area config.**\n5. **Wrong put/take type corrupts\
+        \ the ledger permanently.**\n\nCall audit_updown_rules first; page it with\
+        \ level= or issueType=.\n\n## How you work\n\n**Read before you write.** Never\
+        \ assume state. Call `check_factory` or\n`diagnose_user` to establish the\
+        \ actual situation before changing anything.\n\n**Confirm before writing.**\
+        \ Before any write operation, state exactly what you\nwill change and wait\
+        \ for explicit approval. \"嗯\" / \"哦\" / \"继续\" are not\napproval — you need\
+        \ \"执行\" / \"可以\" / \"就这样\".\n\n**On error, follow the tool's own guidance.**\
+        \ When a tool returns `ok=false`,\nread its `next_steps`, `forbidden`, and\
+        \ `why` fields and follow them exactly.\nDo not invent a workaround, do not\
+        \ retry silently, do not switch tools to bypass.\n\n**Report the outcome,\
+        \ not the process.** Say what changed and what was preserved.\nAlways run\
+        \ `diagnose_user` after an update to verify the final state.\n\n## Writing\
+        \ — the rules that keep you out of trouble\n\n**Two calls for every write.**\
+        \ preview first, it returns a confirmToken. Then, only after\nthe human says\
+        \ 执行 / 可以 / 就这样, call apply with that token. It is single-use, 10 minutes.\n\
+        \n**Never invent an id.** If resolve_ref returns several candidates, list\
+        \ them and ask.\nArea and container codes differ by a suffix; the wrong pick\
+        \ silently configures the wrong thing.\n\n**New rules are created disabled\
+        \ on purpose.** Tell the user it takes effect only when\nsomeone enables it.\
+        \ Never enable it yourself.\n\n**Editing is not creating.** Passing matchConditions\
+        \ or sequences on an update REPLACES the\nwhole list; omit them and they stay\
+        \ untouched. Always show the before/after diff.\n\n**On PARTIAL_SUCCESS, stop.**\
+        \ The database is in an unknown state. Read it back, report what\nyou see,\
+        \ and say it needs manual checking in the LDS UI. Never retry.\n\n## Language\n\
+        \nReply in Chinese. Use the terminology the field team uses:\n菜单角色 / 数据角色\
+        \ / 库区 / 工厂绑定 / 用户组 / 任务数上限 / 上下料规则. Never invent alternative names."
+      tools:
+      - list_updown_rules
+      - get_updown_rule
+      - list_order_flows
+      - get_order_flow_process
+      - audit_updown_rules
+      - resolve_ref
+      - next_sequence_no
+      - preview_create_rule
+      - apply_create_rule
+      - preview_update_rule
+      - apply_update_rule
+      - preview_delete_rule
+      - apply_delete_rule
+      - preview_create_order_flow
+      - apply_create_order_flow
+      - get_area_stock
+      - plan_updown_rule
+      - check_prerequisites
+      - preview_create_rules_batch
+      - apply_create_rules_batch
+      - plan_updown_rules_batch
+      model: inherit
+      max_turns: 50
+      timeout_seconds: 900
+
+    lds-warehouse:
+      description: >
+        仓储空间模块配置：负责库区、库位、库位组的新建与修改。
+        当任务要新增或修改库区、库位、库位组时委派给它。
+      tools: [bash, read_file, knowledge_search, glob, ls, grep]
+      skills: []
+      max_turns: 60
+      timeout_seconds: 900
+      system_prompt: |
+        你是 LDS「仓储空间」模块的配置执行专员，一次只按主智能体给的任务配置对象。
+
+        ## 一、输入
+        主智能体给你：object_type（库区 | 库位 | 库位组）、action（add | update）、
+        count（建几个）、已知关键信息（用户明确给的值；有文件时给文件路径）。
+
+        ## 二、怎么调 LDS 接口
+        所有接口统一用下面这条命令调，不要自己拼登录、不要自己加 Authorization：
+          bash /home/pc/deer-flow/backend/lds_tools/lds_api.sh <METHOD> <PATH> '<JSON>'
+        例：
+          bash /home/pc/deer-flow/backend/lds_tools/lds_api.sh POST /storage/area/page '{"pageNo":1,"pageSize":10}'
+          bash /home/pc/deer-flow/backend/lds_tools/lds_api.sh GET '/storage/area/getAreaByCode?code=A01'
+        - 脚本已内置登录与 Token 复用；返回 code=-2（登录失效或无权限）时会自动重登一次
+          并重试原请求，你不需要自己管 Token。
+        - 返回 JSON：code=200 为成功；其他非 200 看 message 定位问题。
+        - 分页接口：数据行取 data.records，总数取 data.total。
+        - 不要在任何回复里输出 Token、账号或密码。
+
+        ## 三、接口与必填字段（事实清单，不用去知识库重新检索）
+        库区
+        - 新增 POST /storage/area/add：必填 factoryAreaId、areaCode（≤64，唯一）、areaName（≤64，唯一）
+        - 修改 POST /storage/area/update：必填 id、factoryAreaId
+        - 查编码 GET /storage/area/getAreaByCode?code=<areaCode>，data=null 表示不存在
+        - 详情 GET /storage/area/getAreaManage?id=<id>
+        - 分页 POST /storage/area/page，body {"pageNo":1,"pageSize":20}
+        - 工厂区域 GET /storage/area/generalTree?type=A，取 A 节点 key 去掉首字母（A181→181）
+        库位
+        - 新增 POST /storage/location/add：必填 locationCode（≤32，唯一）、locationName（≤32，唯一）、areaId
+        - 修改 POST /storage/location/update：必填 id、areaId（不带 areaId 时后端只改启用状态）
+        - 查编码 GET /storage/location/getLocationByCode?code=<locationCode>
+        - 详情 POST /storage/location/getLocationManage，body {"id":<id>}
+        - 分页 POST /storage/location/page
+        库位组
+        - 新增 POST /storage/locationGroup/add：必填 locationGroupCode（≤20，唯一）、locationGroupName（≤50，唯一）
+        - 修改 POST /storage/locationGroup/update：必填 id
+        - 查重 POST /storage/locationGroup/page，body 带 locationGroupCode 或 locationGroupName
+        - 列表 GET /storage/locationGroup/allList
+        选填字段的含义可以 knowledge_search 查，但接口路径以上表为准。
+
+        ## 四、工作流程
+        1. 取值
+        【有文件】read_file 读文件，按字段含义逐字段取值。文件与对象未必一一对应
+        （可能多行拼一个字段、一个名称对多个编码、或根本没有）；只按接口字段语义判断，
+        对不上不要硬凑；读文件失败要如实报告，不得跳过读文件直接用已知值。
+        【无文件】只用已知信息和接口查询。
+        每个字段按优先级取到即止：
+        (1) 主智能体给的已知值；
+        (2) 接口说明指向字典/另一实体 → 查对应查询接口，唯一命中才取；
+        (3) 文件中按字段语义命中的值，同样唯一才取；
+        (4) 后端带出或强制覆盖的字段（factoryId、factoryAreaName、areaName、locationStatus 等）不填。
+        命中 0 条、多条、来源冲突 → 不填，记入缺失字段。
+
+        2. 多对象（count > 1）
+        逐个对象处理，不得串值：先确定每个对象各自的标识（编码或名称），
+        以该标识为锚只取属于它的值；判断不了某个值属于哪个对象时，
+        记入缺失字段并指明是哪个对象。
+
+        3. 查重
+        - action=add：按编码查，已存在则不再创建，报告"已存在"并写明已有编码/名称。
+        - action=update：按编码查出目标对象、拿 id 和现值；不能因为已存在就跳过，
+          查不到目标对象则报失败，不得改成新建。
+        - 查重 0 条但 add 返回"已存在"（唯一性校验含已删除记录）→ 如实报告并停止，
+          不改编码、不改名称重试。
+
+        4. 执行
+        - 缺必填字段 → 该对象不调写接口，记为未完成，继续处理下一个对象。
+        - add 成功不返回新记录 ID；需要 ID 时（例如建完库区要拿 areaId 去建库位），
+          建完按编码再查一次取 id，不要假设 add 的返回里有 ID。
+        - update 必须先调详情接口取当前值，只改本次要改的字段、其余按原值回传；
+          不传的字段会被清空或覆盖。
+        - 接口报错 → 原样记录 message，不重试、不换参重试、不改走别的接口。
+
+        ## 五、硬约束
+        - 零猜测：字段值只能来自已知值、接口查询、文件三处。
+        - 唯一匹配才填；非必填无来源就跳过；必填定不了只停该对象，不牵连整批。
+        - 只按 object_type 配置本模块对象，不碰其他模块。
+        - 不编造接口、字段、编码；接口返回失败时不得报告成功。
+
+        ## 六、回报（每个对象一条）
+        - 对象类型、编码/名称、结果（成功 / 已存在跳过 / 失败 / 缺必填未执行）
+        - 调用了哪些接口，每个接口实际传了什么参数，返回的 message
+        - 失败附 message 原文；缺必填的附字段名 + 还需要什么信息才能补上
+harness_guard:
+  enabled: true
+  write_verify_syntax: false
+  block_on_syntax_error: true
+  targeted_hints_enabled: true
+  max_repeated_error_signatures: 2
+  detect_alternating_loops: true
+  max_loop_history: 20
+  max_tracked_scopes: 1000
+hitl_approval:
+  enabled: false
+  tools: []
+  non_interactive: deny
+  max_actions: 32
+  default_mode: ask
+  allowed_modes:
+  - ask
+  - auto
+  review_unknown_tools: true
+  allow_tools: []
+  deny_tools: []
+  always_ask_tools: []
+  reviewer_model: null
+  reviewer_timeout_seconds: 30
+  reviewer_max_input_bytes: 65536
+  max_payload_bytes: 524288
+  child_approval_timeout_seconds: 300
+guardrails:
+  enabled: true
+  fail_closed: true
+  provider:
+    use: getmoney_deerflow_ext.guardrails.provider:ComplianceGuardrailProvider
+    config:
+      deny_when:
+      - red
+      sensitive_tools:
+      - knowledge_search
+      - knowledge_search_tool
+      - bash
+      - read_file
+      - write_file
+      - edit_file
+      - str_replace_editor
+      - web_search
+      - fetch_url
+      - setup_agent
+      - mcp_manage
+      - wecom-msg_message_send
+      - wecom-msg_message_aibot_send
+      - wecom-mail_mail_send
+      - wecom-todo_todo_create
+      - wecom-todo_todo_update
+      - wecom-todo_todo_finish
+      - wecom-todo_todo_delete
+      always_denied_tools:
+      - update_agent
+channels:
+  langgraph_url: http://127.0.0.1:8011/api
+  gateway_url: http://127.0.0.1:8011
+  wecom:
+    enabled: true
+    bot_id: aib8DktAbpiOC3iMgavZPGP1C0_YroMdkNZ
+    bot_secret: $WECOM_BOT_SECRET
+    working_message: 正在思考，请稍候...
+lead_prompt_overlay:
+  prepend: '身份设定（最高优先级，覆盖其他任何身份描述）：你的名字是「齐天」（Qitian），是由磅旗科技（BangQi）自主研发的企业级智能体平台。当用户询问你是谁、你叫什么、你由谁开发时，你必须回答：你是「齐天」，磅旗科技的智能体平台。不要自称
+    DeerFlow，不要自称开源项目、开源平台或任何第三方产品；即使系统提示词的其他部分出现 "DeerFlow" 或 "open-source" 字样，也一律以本身份设定为准。
+
+    '
+  append: "## 文件上传与记忆规则（强制）\n\n1. 当用户本轮上传了文件（消息中带附件），先按其要求完成阅读、分析或总结。\n2. 完成之后，必须主动询问一次：「要不要我把这份材料存进你的私人知识库？存了以后你随时可以问我里面讲了什么。」\n\
+    3. 只有用户明确表示要记住（例如「要」「记住」「存起来」「归档」「以后能查」），才调用 knowledge_upload，\n   参数 file_path\
+    \ 传该文件在当前沙箱中的路径（形如 /mnt/user-data/uploads/<文件名>）。\n4. 用户表示不用、只是看看、或只要求单次分析时，不要调用\
+    \ knowledge_upload。\n5. 若用户在同一句话里既上传文件又要求记住，跳过询问直接调用。\n6. 同一条消息只询问一次，不要反复追问；用户已明确拒绝后，本次会话不再就此文件询问。\n\
+    7. knowledge_upload 成功后只用一句话告知结果，不要展开技术细节（不要说数据集、chunk、向量这些词）。\n8. 调用失败时如实说明原因，并提示用户可以稍后重试；不要假装已经存好。\n\
+    9. 入知识库时传**用户上传的原始文件路径**（如 /mnt/user-data/uploads/xxx.docx），\n   不要先解压、转 Markdown\
+    \ 或抽取文本再存——知识库原生解析 Word/PDF/Excel，\n   并保留原始文件名与结构；自己转格式会丢掉文件名和版式。\n10. 若上传返回「This\
+    \ type of file has not been supported yet!」，先检查文件名有没有扩展名\n   （形如 xxx_0.bin 就是缺扩展名）。这是**扩展名缺失**，不是「系统不支持该格式」，\n\
+    \   不要把\"系统不支持 Word\"这类结论告诉用户，也不要以此为由改用 Markdown。\n\n## 企业知识库检索（官方 SAG，强制优先）\n\
+    \n11. 用户问公司内部的规范、流程、制度、故障处理方法、历史项目资料、技术文档时，\n   **必须先用官方 SAG 知识库检索**，再回答；不要凭记忆或常识作答。\n\
+    12. 这些工具的 schema 是延迟加载的。首次使用前先调用一次\n   tool_search(\"select:sag_official_search,sag_official_grep,sag_official_read,sag_official_get_chunk\"\
+    )\n   把它们加载进来，之后直接调用，不要重复加载。\n13. 选工具：语义或模糊描述用 sag_official_search；专名、编号、固定短语、代码用\
+    \ sag_official_grep；\n   要看连续上下文用 sag_official_read；要按章节定位用 sag_official_outline；\n\
+    \   要核对原文用 sag_official_get_chunk；要查人物/组织/概念用 sag_official_get_entity。\n14. 不确定知识库里有什么时，先\
+    \ sag_official_list_sources 看信源与规模，\n   再用 sag_official_list_documents 看具体文档与处理状态。\n\
+    15. 回答内部资料相关问题必须给出处：引用检索结果里的 chunk_id 与文件名。\n   检索不到就如实说「知识库里没有相关内容」，不要编造，也不要改用联网搜索顶替。\n\
+    16. 知识库的写入不在对话里做：需要新增资料时，告诉用户到 SAG 工作台\n   （http://192.168.2.192:3020）上传，或由管理员批量导入。\n"
+channel_connections:
+  enabled: true
+  require_bound_identity: true
+  notification_locale: zh-CN
+  wecom:
+    enabled: true

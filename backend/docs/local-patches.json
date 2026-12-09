@@ -1,0 +1,158 @@
+{
+  "_comment": "我方对上游的有意补丁登记表。唯一事实源；LOCAL_PATCHES.md 为人读说明；backend/tests/test_local_patches_registry.py 逐条守护。路径相对 deer-flow 仓库根。",
+  "_policy": "每条必须有 needle（稳定的判定串）。上游同步（checkout upstream-latest 覆盖 / 三方合并）把补丁冲掉时，守护测试会立刻红并指出是哪一条。新增补丁必须同时在这里登记。",
+  "patches": [
+    {
+      "id": "DR-9",
+      "file": "backend/packages/harness/deerflow/community/ragflow/client.py",
+      "needle": "params={\"id\": dataset_id}",
+      "why": "本机 RAGFlow v0.25.0-63 的 GET /datasets 只接受 id（单数）；传 ids 被 pydantic 拒绝为 code=101，导致 operator 白名单路径必然失败。",
+      "on_upstream_sync": "上游若改为 ids，需先确认本机 RAGFlow 版本是否已支持，否则保留并说明。",
+      "guarding_test": "tests/test_ragflow_client.py::test_list_datasets_filters_by_bound_id_in_one_request（该用例断言上游的 ids 语义，会因本补丁而红——这是已知偏离，不是回归）"
+    },
+    {
+      "id": "budget-fit",
+      "file": "backend/packages/harness/deerflow/community/ragflow/formatting.py",
+      "needle": "if available < 1 or (entries and available < MIN_ALLOWANCE):",
+      "why": "预算按真实数据定型（3000/16000）；同时避免「预算见底仍塞 5 字符残渣 source」。首条不受 MIN_ALLOWANCE 约束，否则 artifact 会变 None、正文与来源脱钩。",
+      "on_upstream_sync": "上游若重写 format_retrieval_sources，需把 MIN_ALLOWANCE 与首条例外一起重放，并跑 test_ragflow_tools.py + test_knowledge_citation_budget.py。",
+      "guarding_test": "tests/test_ragflow_tools.py::test_citation_budget_never_emits_partial_links_or_unseen_artifact_text"
+    },
+    {
+      "id": "formatter-fallback-warn",
+      "file": "backend/packages/harness/deerflow/community/ragflow/tools.py",
+      "needle": "primary formatter produced no source artifact",
+      "why": "主格式化器退化到第二套时静默无日志；排「引用对不上来源」时没有线索。",
+      "on_upstream_sync": "保留该 WARN；若上游自己加了等价日志可合并，但必须仍可 grep 到。",
+      "guarding_test": "tests/test_ragflow_tools.py::test_primary_formatter_fallback_is_logged"
+    },
+    {
+      "id": "internal-artifact-filter",
+      "file": "backend/app/channels/manager.py",
+      "needle": "INTERNAL_ARTIFACT_DIR_NAMES",
+      "why": "IM 渠道不再把 .tool-results / .browser-frames 内部缓存当附件发给用户（与 artifact_archive 的 reserved 口径对齐）。",
+      "on_upstream_sync": "上游若重写 _extract_artifacts，需重放目录段过滤；跑 tests/test_channels.py。",
+      "guarding_test": "tests/test_channels.py（内部缓存剔除 4 用例 + 8 参数化）"
+    },
+    {
+      "id": "xml-closing-tag",
+      "file": "backend/packages/harness/deerflow/sandbox/tools.py",
+      "needle": "_XML_CLOSING_TAG_PATTERN",
+      "why": "python3 -c 里解析 Office/XML 时的 </w:t> 被绝对路径扫描误判为 /w:t 主机路径，整条命令被拒。",
+      "on_upstream_sync": "重放该豁免；不要放宽成「所有 </ 都豁免」（cmd </etc/passwd 仍需拒绝）。",
+      "guarding_test": "tests/ 下的 sandbox 命令校验用例"
+    },
+    {
+      "id": "task-constraint",
+      "file": "backend/packages/harness/deerflow/agents/lead_agent/agent.py",
+      "needle": "TaskConstraintMiddleware",
+      "why": "本系统要求显式用户约束（格式/字段/单位/命名）在每次模型调用前重述，不依赖注意力与摘要。",
+      "on_upstream_sync": "重放中间件注册（含 ArtifactDeliveryMiddleware）；跑 tests/test_task_constraint*.py。",
+      "guarding_test": "tests/test_task_constraint*.py"
+    },
+    {
+      "id": "memory-backend-signature",
+      "file": "backend/packages/harness/deerflow/agents/memory/manager.py",
+      "needle": "_memory_backend_signature",
+      "why": "memory.manager_class 改动后旧进程仍用旧后端，而 /api/memory/status 已报新值（状态与实物不一致）。按签名重建。",
+      "on_upstream_sync": "重放该签名机制；mode / backend_config 的变化仍只重启生效（避免两个 manager 指向同一存储）。",
+      "guarding_test": "tests/ 下 memory manager 相关用例"
+    },
+    {
+      "id": "stale-read-elision",
+      "file": "backend/packages/harness/deerflow/agents/middlewares/tool_output_budget_middleware.py",
+      "needle": "Stale read-result elision",
+      "why": "长会话里 read_file 结果不进外部化（会成 persist→read→persist 循环），实测单线程 4 次读占 64% 上下文；改为只在模型请求侧把较旧的大读替换为占位符，磁盘与 checkpoint 原样保留。",
+      "on_upstream_sync": "重放该段；跑 tests/test_knowledge_citation_budget.py 与 tool_output 相关用例。",
+      "guarding_test": "tests/test_knowledge_citation_budget.py"
+    },
+    {
+      "id": "env-archive",
+      "file": ".env",
+      "needle": "DEER_FLOW_AUTH_ALLOW_INSECURE_PERSISTENT_COOKIE",
+      "why": "现网可工作的配置按用户定调入库归档（纯 HTTP 局域网下允许持久登录）。",
+      "on_upstream_sync": "上游没有 .env；同步脚本绝不能用模板覆盖它。",
+      "guarding_test": "tests/test_local_patches_registry.py（本表）"
+    },
+    {
+      "id": "config-local-tuning",
+      "file": "config.yaml",
+      "needle": "max_chars_per_chunk: 3000",
+      "why": "本地预算与功能裁剪（检索 chunk 3000/总 16000、bash 12000 等），与 config.example.yaml 的默认值不同。read_file_output_max_chars 曾裁剪为 12000，20261110 按「deerflow 效果最优」裁决回上游默认 50000（12k 时读 150KB 文件要跳 13 次且每跳都被截断），故判定串改为仍成立的检索预算项。",
+      "on_upstream_sync": "只用结构化 diff 补上游新增键，禁止整文件覆盖（会丢注释与本地定制）。",
+      "guarding_test": "tests/test_local_patches_registry.py（本表）"
+    },
+    {
+      "id": "lds-tools-lint-exclude",
+      "file": "backend/ruff.toml",
+      "needle": "extend-exclude = [\"lds_tools\"]",
+      "why": "backend/lds_tools 是本地集成（LDS 用户/用户组 MCP 服务端），由 extensions_config.json 以子进程拉起，不属上游、不跟上游演进。它用的是单引号风格，而本仓 ruff.toml 为 quote-style=double 且 line-length=240；不排除就要为 6 个在跑文件改写 139 处（含 28 处需手改的 UP031），纯 churn 无功能收益，且会盖住真正回归。排除后 make lint（ruff check . + format --check .）保持绿。",
+      "on_upstream_sync": "上游若自己改了 ruff.toml 的 exclude 段，需把 lds_tools 这项并回去；若上游整体重写 lint 配置，先确认此目录仍被排除，再跑 make lint 验证。",
+      "guarding_test": "tests/test_local_patches_registry.py::test_local_patch_is_still_present"
+    },
+    {
+      "id": "lds-tools-files",
+      "file": "backend/lds_tools/lds_mcp_fastmcp.py",
+      "needle": "LDS_ALLOW_WRITE",
+      "why": "本地新增的 LDS MCP 服务端（6 个 py）。extensions_config.json 用绝对路径拉起它；文件一旦丢失，MCP 工具会静默消失而不是报错，故入库并由守护测试盯住。凭据一律走环境变量，源码无密钥。",
+      "on_upstream_sync": "上游不会新增同路径文件，正常同步不冲突；若同步脚本用了 read-tree --reset 之类会把未跟踪文件带走，需确认目录仍在。",
+      "guarding_test": "tests/test_local_patches_registry.py::test_local_patch_is_still_present"
+    },
+    {
+      "id": "extensions-config-archive",
+      "file": "backend/extensions_config.json",
+      "needle": "wecom-schedule",
+      "why": "MCP 配置一直是「.gitignore 忽略 + 从未跟踪」，新机克隆后 10 个 MCP server 全丢，现场只表现成「模型不用这些工具」。与 .env / config.yaml 同一口径：三者都在 .gitignore 里，但 .env 与 config.yaml 早已 force-add 跟踪，内容即现网可工作值。仓库为私有库（匿名 HTTPS 被拒、API 404），故与 .env 内 8 个 API key 等同处理。★ needle 取 wecom-schedule：该 server 只在生效的 10-server 版本里存在，可区分根目录那份 6-server 旧副本。",
+      "on_upstream_sync": "上游有 extensions_config.example.json 模板，绝不能用模板覆盖本文件（会丢 10 个 server 的凭据与 env 段）。同步后跑 tests/test_extensions_config_* 六件套。",
+      "guarding_test": "tests/test_local_patches_registry.py::test_local_patch_is_still_present"
+    },
+    {
+      "id": "alembic-head-renumber",
+      "file": "backend/packages/harness/deerflow/persistence/migrations/versions/0050_run_inputs.py",
+      "needle": "down_revision = \"0049_message_queue\"",
+      "why": "上游 0049_run_inputs 与我方 0049_message_queue 的 down_revision 同为 0048_extension_execution_leases ⇒ alembic 出现两个 head。bootstrap._get_head_revision() 走 script.get_current_head()，多头时直接 raise MultipleHeads，于是任何 upgrade head / bootstrap 校验全部失败（表现为 42 条与业务无关的测试红，例如 qq_binding、channel_connections_router）。我方 0049_message_queue 已上生产、库里 alembic_version 就是它，改我方的编号会让现网库指向不存在的 revision，故只能把上游那条顺延为 0050_run_inputs 并挂到我方之后。附带把 3 处「head 必须是 0049_message_queue」的硬断言同步为 0050_run_inputs：test_migration_0049_message_queue.py 的 CURRENT_HEAD（同时用于 alembic_version 校验），test_migration_0047_mcp_oauth_tokens.py 的 _get_head_revision() 与 get_heads() 两条。此外上游新增的 tests/test_run_inputs.py:test_input_migration_preserves_existing_runs_on_upgrade_and_rollback 里两处 command.upgrade(config, \"0049_run_inputs\") 也是硬编码该 revision 号，重编号后必须一并改为 0050_run_inputs（该用例从 0048 直接跳到本 revision 验证加列与回滚，途经我方 0049_message_queue 的建表；其 upgrade 带 has_table 幂等判断，故不会撞表）。",
+      "on_upstream_sync": "上游每次新增迁移都可能再次与我方 0049_message_queue 撞号：同步落盘后先跑 `alembic heads`（或 python -c 打印 ScriptDirectory.from_config(...).get_heads()），heads 数必须为 1；若为 2 且另一头来自上游，把上游那条顺延到我方 head 之后并改 down_revision，再同步更新上述 3 处 head 断言。切勿反过来改我方编号。落盘后应立刻跑 tests/test_run_inputs.py 与 tests/test_migration_0049_message_queue.py：前者会因为 revision 号对不上而报 Can't locate revision identified by '0049_run_inputs'，后者会因为 get_heads() 返回两个值而红。",
+      "guarding_test": "tests/test_migration_0049_message_queue.py::test_0049_remains_in_the_single_migration_chain"
+    },
+    {
+      "id": "frontend-recursion-limit",
+      "file": "frontend/src/core/threads/hooks.ts",
+      "needle": "export const THREAD_RUN_RECURSION_LIMIT = 3000;",
+      "why": "本部署单 run 常见 500+ 步（多工具 + 子智能体 + 审批往返），上游 1000 会在长任务上提前撞递归上限；取值与 config.yaml 的 max_recursion_limit=3000 对齐。上游把该值抽成了常量，本仓沿用其结构、只改常量值。",
+      "on_upstream_sync": "取上游主体后把常量改回 3000 并保留 LOCAL PATCH 注释；前端测试须引用该常量而非写死数值。",
+      "guarding_test": "tests/test_local_patches_registry.py（本表）"
+    },
+    {
+      "id": "upstream-ci-skip-list",
+      "file": "backend/tests/conftest.py",
+      "needle": "\"test_pr_area_labels_cover_backend_packages\"",
+      "why": "本 fork 不收录上游 .github/（26 个 CI 编排与元数据文件），但上游有一批测试直接读 .github/labels.yml 与 .github/workflows/triage.yml 做 CI 卫生断言，目录缺失即 FileNotFoundError。conftest.py 用集中白名单 _UPSTREAM_CI_ONLY_TESTS（文件名 -> 用例名集合）在 .github 缺失时整组 skip，当前覆盖 9 个文件共 22 例。本条目登记的判定串是 test_label_declarations.py 里最后补入的那个用例名：该用例带 skipif(node) 装饰，容易被误判为「已有守卫」而漏加进白名单，漏掉时会以 FileNotFoundError 长期红。",
+      "on_upstream_sync": "同步后跑 `pytest tests/test_label_declarations.py`：出现 FileNotFoundError 即说明白名单被冲掉。按 .github 缺失分支把缺失用例名补回 _UPSTREAM_CI_ONLY_TESTS；上游新增任何读 .github/ 的测试都要一并登记，否则会以「fork 专属红」的形式复现。若后续决定整体收录 .github/，则删掉本条目与 _UPSTREAM_CI_ONLY_TESTS 全部内容。",
+      "guarding_test": "tests/test_label_declarations.py"
+    },
+    {
+      "id": "suggestions-reuse-cache",
+      "file": "backend/app/gateway/routers/suggestions.py",
+      "needle": "_conversation_fingerprint",
+      "why": "follow-up 建议端点原本零判据：只要 suggestions.enabled 为真且 messages 非空就无条件调一次模型。前端每次打开/刷新会话都会打这个端点（只带最近 6 条消息），于是「对话一个字都没变」也照样烧一次调用（台账 #41 家族的旁路 LLM 调用）。本补丁按 (thread_id, 内容指纹) 复用上次结果，指纹覆盖消息内容 + 顺序 + 条数 + 模型；内容变了指纹就变，不会返回过期建议。刻意不用时间戳：时间戳证明不了「内容没变」，同一秒追加消息会误判可复用、内容没变隔久了又白重算。失败（异常/解析空）不写缓存，避免一次偶发失败把会话尾巴永久钉成空建议。可用 DEER_FLOW_SUGGESTIONS_CACHE=0 关闭（import 时读取）。",
+      "on_upstream_sync": "跑 `pytest tests/test_suggestions_router.py`：出现「第二次请求仍调模型」类的红，或端点里找不到 _conversation_fingerprint，即说明被冲掉，按原样重放（指纹函数 + 有界 LRU + 命中前置在 authorize_model_use 之后，避免绕过模型准入）。上游若自己加了缓存/去重，先读它的键是否覆盖「对话内容」，覆盖则删本条、不要叠加两套缓存。",
+      "guarding_test": "tests/test_suggestions_router.py"
+    },
+    {
+      "id": "suggestions-reuse-cache-reset",
+      "file": "backend/tests/conftest.py",
+      "needle": "_reset_suggestions_reuse_cache",
+      "why": "配合 suggestions-reuse-cache：该缓存是进程级状态，而 test_suggestions_model_authorization.py 用同一个 thread-1 + 同一句 \"Hello\" 跑十几条用例，前一条成功的用例会把结果写进缓存，后一条就命中缓存、不再调用模型，于是 invoked 少一项、用例转红。conftest 的 autouse fixture 在每个用例前后清空，与既有 _reset_skill_storage_singleton / _restore_title_config_singleton 同一模式。",
+      "on_upstream_sync": "跑 `pytest tests/test_suggestions_model_authorization.py`：若出现 invoked 断言少一项、且失败随用例顺序变化，即说明本 fixture 被冲掉。上游若删掉了 suggestions 复用缓存，则连本 fixture 一起删。",
+      "guarding_test": "tests/test_suggestions_model_authorization.py"
+    },
+    {
+      "id": "per-agent-skill-isolation-mode",
+      "file": "backend/packages/harness/deerflow/sandbox/security.py",
+      "needle": "_RUN_SKILL_ISOLATION_MODE",
+      "why": "本 fork 的 config.yaml 开着 sandbox.allow_host_bash: true（本机 LDS / 目录挂载工作流依赖宿主 bash），而上游 LocalSandboxProvider.supports_agent_skill_isolation 的实现是 `return not is_host_bash_allowed()`，于是任何带 per-Agent skill 限制（available_skills / skill_storage）的 run 都会在 sandbox/middleware.py 抛 SandboxRuntimeError，用户侧表现为「LocalSandboxProvider cannot enforce per-Agent skill filesystem isolation」。本机没有任何可运行的隔离 provider（agent_infra / volcengine 未安装、无 E2B key、docker socket 为 root:root 导致 pc 用户被拒），因此不动全局配置（动全局会让所有 run 失去 bash），改为只对「这一类 run」开隔离模式：模块级 ContextVar 在该 run 内把 is_host_bash_allowed() 短路为 False —— 同一条判据同时让 provider 声明 supports_agent_skill_isolation=True，并从该 run 的工具表里摘掉 bash（两件事必须同时成立，否则只是「声明隔离」而没真隔离）。lead_agent 在 available_skills is not None 时置位；services.py 的 run_agent finally 与 worker.py 的 run 入口负责复位，防止泄漏到同进程的其他 run / 兄弟任务。",
+      "on_upstream_sync": "同步后跑 `pytest tests/test_per_agent_skill_isolation_mode.py`。若上游改了 supports_agent_skill_isolation 的判据（不再依赖 is_host_bash_allowed），先读它的新实现：若上游已能对带 skill 限制的 run 自动降级或真隔离，则删掉本条与 ContextVar 全部代码，不要叠加两套；若上游把 is_host_bash_allowed 改名/挪文件，按新位置重放 _RUN_SKILL_ISOLATION_MODE 短路，并同步改 lead_agent、services.py、worker.py 三处置位/复位点；只用 grep 确认 security.py 里有该串是不够的，必须确认三处置位复位点都还在（否则会跨 run 泄漏）。",
+      "guarding_test": "tests/test_per_agent_skill_isolation_mode.py"
+    }
+  ]
+}

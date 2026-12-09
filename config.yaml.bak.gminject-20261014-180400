@@ -1,0 +1,355 @@
+config_version: 59
+log_level: info
+logging:
+  enhance:
+    enabled: false
+    format: text
+token_usage:
+  enabled: true
+token_budget:
+  enabled: false
+  max_tokens: 200000
+  max_input_tokens: null
+  max_output_tokens: null
+  warn_threshold: 0.8
+  hard_stop_threshold: 1.0
+recursion_limit: 100
+max_recursion_limit: 3000
+lead_max_turns: 200
+models:
+- name: qwen3.8-27b-local
+  display_name: Qwen3.6 35B A3B APEX Compact (本机 Ollama)
+  use: langchain_ollama:ChatOllama
+  model: fredrezones55/Qwen3.6-35B-A3B-APEX:Compact
+  base_url: http://127.0.0.1:11434
+  num_predict: 8192
+  temperature: 0.7
+  reasoning: true
+  num_ctx: 131072
+  context_window: 131072
+  supports_thinking: true
+  supports_vision: false
+knowledge_base:
+  enabled: false
+  scope_selection_enabled: false
+tool_groups:
+- name: web
+- name: file:read
+- name: file:write
+- name: bash
+- name: browser
+- name: knowledge
+tools:
+- name: web_search
+  group: web
+  use: deerflow.community.searxng.tools:web_search_tool
+  base_url: http://127.0.0.1:8888
+  max_results: 5
+- name: browser_navigate
+  group: browser
+  use: deerflow.community.browser_automation.tools:browser_navigate_tool
+  headless: true
+  timeout_ms: 30000
+  viewport_width: 1280
+  viewport_height: 720
+- name: browser_snapshot
+  group: browser
+  use: deerflow.community.browser_automation.tools:browser_snapshot_tool
+- name: browser_click
+  group: browser
+  use: deerflow.community.browser_automation.tools:browser_click_tool
+- name: browser_type
+  group: browser
+  use: deerflow.community.browser_automation.tools:browser_type_tool
+- name: browser_get_text
+  group: browser
+  use: deerflow.community.browser_automation.tools:browser_get_text_tool
+  max_chars: 8000
+- name: browser_back
+  group: browser
+  use: deerflow.community.browser_automation.tools:browser_back_tool
+- name: browser_screenshot
+  group: browser
+  use: deerflow.community.browser_automation.tools:browser_screenshot_tool
+- name: browser_close
+  group: browser
+  use: deerflow.community.browser_automation.tools:browser_close_tool
+- name: image_search
+  group: web
+  use: deerflow.community.image_search.tools:image_search_tool
+  max_results: 5
+- name: ls
+  group: file:read
+  use: deerflow.sandbox.tools:ls_tool
+- name: read_file
+  group: file:read
+  use: deerflow.sandbox.tools:read_file_tool
+- name: glob
+  group: file:read
+  use: deerflow.sandbox.tools:glob_tool
+  max_results: 200
+- name: grep
+  group: file:read
+  use: deerflow.sandbox.tools:grep_tool
+  max_results: 100
+- name: write_file
+  group: file:write
+  use: deerflow.sandbox.tools:write_file_tool
+- name: str_replace
+  group: file:write
+  use: deerflow.sandbox.tools:str_replace_tool
+- name: bash
+  group: bash
+  use: deerflow.sandbox.tools:bash_tool
+tool_search:
+  enabled: false
+  auto_promote_top_k: 3
+tool_output:
+  enabled: true
+  externalize_min_chars: 8000
+  preview_head_chars: 2000
+  preview_tail_chars: 1000
+  fallback_max_chars: 30000
+  fallback_head_chars: 8000
+  fallback_tail_chars: 3000
+  storage_subdir: .tool-results
+  exempt_tools:
+  - read_file
+  - read_file_tool
+  elide_superseded_writes: true
+  superseded_write_min_chars: 2000
+  keep_recent_writes: 1
+  elide_old_reads: true
+  read_result_min_chars: 2000
+  keep_recent_reads: 2
+tool_artifacts:
+  enabled: true
+  max_entries: 30
+  detect_refs_in_text: false
+  inject_model_context: true
+  resolve_handles_in_args: true
+suggestions:
+  enabled: true
+  max_suggestions: 3
+input_polish:
+  enabled: true
+  max_chars: 4000
+  model_name: null
+loop_detection:
+  enabled: true
+  warn_threshold: 3
+  hard_limit: 5
+  window_size: 20
+  max_tracked_threads: 100
+  tool_freq_warn: 30
+  tool_freq_hard_limit: 50
+pii_redaction:
+  enabled: false
+read_before_write:
+  enabled: true
+  elide_blocked_payloads: true
+  elide_min_chars: 2000
+projects:
+  instructions_max_bytes: 8192
+  shelf_index_max_entries: 50
+  shelf_index_max_bytes: 4096
+  trash_retention_days: 30
+  summaries_enabled: false
+  summary_max_bytes: 256
+  summary_concurrency: 2
+  summary_queue_size: 32
+  summary_timeout_seconds: 60
+safety_finish_reason:
+  enabled: true
+uploads:
+  max_files: 10
+  max_file_size: 52428800
+  max_total_size: 104857600
+  auto_convert_documents: false
+  pdf_converter: auto
+sandbox:
+  use: deerflow.sandbox.local:LocalSandboxProvider
+  allow_host_bash: true
+  mounts:
+  - host_path: /mnt/d/01code/child
+    container_path: /mnt/child
+    read_only: false
+  bash_output_max_chars: 12000
+  read_file_output_max_chars: 12000
+  ls_output_max_chars: 8000
+  bash_command_timeout: 600
+subagent_runtime:
+  max_running: 3
+  max_queued: 64
+  admission_policy: queue
+  queue_timeout_seconds: 300
+subagent_batches:
+  enabled: false
+  poll_interval_seconds: 1
+  lease_seconds: 120
+  max_items_per_batch: 5000
+  default_max_live_items: 100
+  max_live_items_per_batch: 1000
+  default_max_running_items: 3
+  max_running_items_per_batch: 64
+  max_attempts: 3
+  max_result_chars: 100000
+  result_preview_max_chars: 2000
+verification:
+  receipts_enabled: true
+  receipts_render_mode: delegation_only
+  judge_enabled: false
+  judge_model_name: null
+skills:
+  container_path: /mnt/skills
+skill_scan:
+  enabled: true
+title:
+  enabled: true
+  max_words: 6
+  max_chars: 60
+  model_name: null
+task_continuity:
+  enabled: false
+  max_batches: 32
+  max_records_per_batch: 256
+  max_record_chars: 16000
+summarization:
+  enabled: true
+  model_name: null
+  trigger:
+  - type: tokens
+    value: 98304
+  keep:
+    type: messages
+    value: 10
+  trim_tokens_to_summarize: 49152
+  summary_prompt: null
+  skill_file_read_tool_names:
+  - read_file
+  - read
+  - view
+  - cat
+memory:
+  enabled: true
+  injection_enabled: true
+  shutdown_flush_timeout_seconds: 30.0
+  manager_class: deermem
+  mode: middleware
+  backend_config:
+    storage_path: ''
+    storage_class: file
+    strict_user_scope: false
+    manifest_filename: memory.json
+    file_lock_timeout_seconds: 10
+    retrieval_adapter: fts5
+    debounce_seconds: 30
+    queue_max_depth: 1000
+    model: null
+    max_facts: 300
+    fact_confidence_threshold: 0.7
+    fact_eviction_policy: confidence
+    fact_eviction_shadow_enabled: false
+    eviction_confidence_weight: 0.65
+    eviction_confirmation_weight: 0.25
+    eviction_access_weight: 0.1
+    eviction_confirmation_half_life_days: 90
+    eviction_access_half_life_days: 30
+    eviction_correction_reserved_fraction: 0.1
+    eviction_correction_reserved_max: 10
+    eviction_audit_max_entries: 200
+    max_injection_tokens: 6000
+    token_counting: char
+    guaranteed_categories:
+    - correction
+    - tool_usage
+    - project
+    - context
+    guaranteed_token_budget: 1500
+    staleness_review_enabled: true
+    staleness_age_days: 90
+    staleness_min_candidates: 3
+    staleness_max_removals_per_cycle: 10
+    staleness_protected_categories:
+    - correction
+    staleness_max_lifetime_multiplier: 20.0
+    staleness_max_extension_days: 3650
+    consolidation_enabled: false
+    consolidation_min_facts: 8
+    consolidation_max_groups_per_cycle: 3
+    consolidation_max_sources: 8
+    retrieval_index_path: ''
+    max_wait_seconds: 300
+blob_storage:
+  enabled: false
+  backend: local_fs
+  backend_config: {}
+agents_api:
+  enabled: false
+skill_evolution:
+  enabled: false
+  moderation_model_name: null
+  security_fail_closed: true
+database:
+  backend: sqlite
+  sqlite_dir: .deer-flow/data
+  pool_recycle: 300
+  command_timeout: 30
+  checkpoint_channel_mode: full
+  checkpoint_delta:
+    snapshot_frequency: 10
+  checkpoint_graph_cache:
+    accessor_graph_max: 64
+run_events:
+  backend: memory
+  max_trace_content: 10240
+  track_token_usage: true
+agent_storage:
+  backend: file
+scheduler:
+  enabled: false
+  multi_instance: false
+  poll_interval_seconds: 5
+  lease_seconds: 120
+  max_concurrent_runs: 3
+  queue_timeout_seconds: 3600
+  min_once_delay_seconds: 60
+  recursion_limit: 3000
+  tool_enabled: false
+  max_concurrent_runs_per_user: 2
+mcp_tasks:
+  enabled: false
+  poll_interval_seconds: 5
+  lease_seconds: 120
+  max_concurrent_polls: 8
+  max_poll_backoff_seconds: 300
+  input_required_poll_interval_seconds: 60
+  tracking_degraded_after_errors: 3
+  max_result_bytes: 65536
+  result_preview_max_chars: 2000
+run_ownership:
+  lease_seconds: 30
+  grace_seconds: 10
+  heartbeat_enabled: false
+authorization:
+  enabled: false
+deployment:
+  multi_instance: false
+
+
+# ===== ACP 编码执行体（2026-10-14 新增）：DeerFlow 派活 -> OpenCode 执行 =====
+# 说明：lead agent 通过 invoke_acp_agent 工具把编码任务转交 OpenCode；
+#       OpenCode 在 DeerFlow 为本次调用准备的独立工作区 /mnt/acp-workspace 内落盘，
+#       产物由 DeerFlow 侧用 read_file / bash 复核（详见 intelligent-product-dev/19-*.md）。
+acp_agents:
+  opencode:
+    command: /usr/local/bin/opencode-native
+    args: ["acp"]
+    description: >-
+      OpenCode 编码执行体（本地 Ollama 模型）。适合多文件改造、重构、跑测试与仓库级任务；
+      产物落在本次调用的独立工作区 /mnt/acp-workspace 内。
+    auto_approve_permissions: true
+    timeout_seconds: 1800
+    env:
+      HOME: /home/pc
+      XDG_CONFIG_HOME: /home/pc/.config

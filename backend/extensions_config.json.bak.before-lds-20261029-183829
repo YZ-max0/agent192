@@ -1,0 +1,61 @@
+{
+  "mcpServers": {
+    "team-agent": {
+      "type": "stdio",
+      "command": "/home/pc/deer-flow/backend/.venv/bin/python",
+      "args": [
+        "/home/pc/deerflow-ops/mcp/team_agent_mcp.py"
+      ],
+      "description": "平台内动态组队：创建/查询/停用 agent 池角色（managed-subagents），供 dynamic-team 技能调用",
+      "enabled": true
+    },
+    "wecom-contact": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/contact?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjYGlGrEvJavRRsXr0pNTFQQ",
+      "enabled": true,
+      "description": "企业微信通讯录：查成员/部门/手机/邮箱"
+    },
+    "wecom-msg": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/msg?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjH8VdowRT5prJ8TJg_5U_wQ",
+      "enabled": true,
+      "description": "企业微信消息：发送/接收会话消息"
+    },
+    "wecom-mail": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/mail?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIj-K_Xqa37krERul7OMO7MeQ",
+      "enabled": true,
+      "description": "企业微信邮箱：查收发邮件"
+    },
+    "wecom-doc": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/doc?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjTsvXLUx4kn3Noguj91UWmA",
+      "enabled": true,
+      "description": "企业微信文档：读写在线文档"
+    },
+    "wecom-todo": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/todo?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIj2PYaDSpc4Xfhly86Y26PEA",
+      "enabled": true,
+      "description": "企业微信待办：创建/查询待办"
+    },
+    "wecom-schedule": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/schedule?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIj8snJTWETZu32oy8LuZJF1Q",
+      "enabled": true,
+      "description": "企业微信日程：创建/查询日程"
+    },
+    "wecom-meeting": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/meeting?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjWvkqjGb2NHyQrLElWGyMlw",
+      "enabled": true,
+      "description": "企业微信会议：预约/查询会议"
+    },
+    "wecom-disk": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/disk?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjeYnY2kT9-HqxWN2cYtaAIw",
+      "enabled": true,
+      "description": "企业微信微盘：文件读写"
+    }
+  }
+}

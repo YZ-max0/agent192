@@ -1,0 +1,29 @@
+{
+  "mcpServers": {
+    "wecom-msg": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/msg?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjH8VdowRT5prJ8TJg_5U_wQ",
+      "enabled": true
+    },
+    "wecom-contact": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/contact?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjYGlGrEvJavRRsXr0pNTFQQ",
+      "enabled": true
+    },
+    "wecom-mail": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/mail?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIj-K_Xqa37krERul7OMO7MeQ",
+      "enabled": true
+    },
+    "wecom-todo": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/todo?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIj2PYaDSpc4Xfhly86Y26PEA",
+      "enabled": true
+    },
+    "wecom-doc": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/doc?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjTsvXLUx4kn3Noguj91UWmA",
+      "enabled": true
+    }
+  }
+}

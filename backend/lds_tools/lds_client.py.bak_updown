@@ -1,0 +1,411 @@
+# -*- coding: utf-8 -*-
+"""
+LDS 用户模块工具层 —— 按《工具规格书》实现
+
+设计原则：
+1. 写操作必须先读后写、写前校验、写完回读
+2. 拒绝条件必须硬拦，不能静默忽略
+3. 所有返回值带 message_for_user，AI 直接使用
+
+安全边界：仅连接 lds-ai-verify（隔离库），不碰 lds-s60-b
+"""
+import json
+import urllib.request
+import urllib.error
+
+# ---------- 配置 ----------
+import os
+
+BASE = os.environ.get('LDS_BASE_URL', 'http://127.0.0.1:18090')
+
+# 凭据一律从环境变量读取，源码里不留明文密码
+DEFAULT_LOGIN = {
+    "userName": os.environ.get('LDS_USERNAME', 'admin'),
+    "password": os.environ.get('LDS_PASSWORD', ''),
+    "factory": os.environ.get('LDS_FACTORY', '7'),
+}
+
+
+# ---------- 错误码应对表 ----------
+# 设计要点：这些指引嵌在返回值里，随每次调用出现，不占任何常驻上下文。
+# AI 拿到 ok=false 时直接读 next_steps / forbidden，不需要去别处检索。
+_ERROR_PLAYBOOK = {
+    'DUPLICATE_NAME': {
+        'next_steps': [
+            '先查清占用的是谁：调 find_user 或 get_user 看它的状态',
+            '给用户三个选项：复用老账号 / 换个名字 / 删除重建（不推荐）',
+            '不要替用户做决定',
+        ],
+        'forbidden': [
+            '不要自动加后缀重试（test0012、test001_1）',
+            '不要自动删除冲突的老账号',
+            '不要说「名字冲突了我换个试试」',
+        ],
+        'why': '账号名是人工识别入口，自动改名会让人找不到、对不上人',
+    },
+    'REF_NOT_EXISTS': {
+        'next_steps': [
+            '立刻调 list_refs 列出现有可用项',
+            '说明可能原因：被删了，或 ID 记错了',
+            '问用户要用哪个，或要不要新建',
+        ],
+        'forbidden': [
+            '不要随便挑一个「看起来最像的」填进去',
+            '不要只报「角色不存在」就结束',
+        ],
+        'why': '引用悬空会导致绑定无效，但接口不会拦',
+    },
+    'PARTIAL_SUCCESS': {
+        'next_steps': [
+            '立刻停下，不要再调任何写操作',
+            '明确告诉用户「现在状态是未知的」',
+            '调 diagnose_user 查实际状态',
+            '让用户到 LDS 界面人工核对',
+        ],
+        'forbidden': [
+            '不要再调一次 update 试图「修好」',
+            '不要说「应该是成功了」',
+            '不要继续下一步操作',
+        ],
+        'why': '数据在半完成状态，再操作一次可能把问题放大两倍',
+    },
+    'VALIDATION_FAILED': {
+        'next_steps': [
+            '直接说清楚哪里不合规',
+            '给出修正要求',
+            '让用户提供修正后的值',
+        ],
+        'forbidden': [
+            '不要自己编一个值凑进去（除非用户明确授权）',
+        ],
+        'why': '输入不合规是最好处理的一类，改对就行',
+    },
+    'USER_NOT_FOUND': {
+        'next_steps': [
+            '先模糊查一次（很可能是口误或拼写问题）',
+            '列出相近的候选让人确认',
+            '问清楚是记错了，还是这个人还没建账号',
+        ],
+        'forbidden': [
+            '不要直接说「查不到」就结束',
+            '不要猜一个建新的',
+        ],
+        'why': '「李四」可能是「李思」的口误，模糊查一次就能分辨',
+    },
+    'WRITE_DISABLED': {
+        'next_steps': [
+            '说明现在是只读模式，只能查询和分析',
+            '可以提供配置方案让人手动配',
+            '或让管理员把只读模式关掉（LDS_ALLOW_WRITE=true）',
+        ],
+        'forbidden': [
+            '不要换个写工具再试',
+            '不要说「权限不足」（其实是模式开关，不是权限问题）',
+        ],
+        'why': '只读模式是有意的保护，不是故障',
+    },
+    'REFUSED': {
+        'next_steps': [
+            '原样转述 message_for_user（工具已解释清楚）',
+            '给出替代路径（比如改密码要走重置，且只能改自己）',
+        ],
+        'forbidden': [
+            '不要想办法绕过（换个字段名再试）',
+            '不要说「系统限制」这种敷衍的话',
+        ],
+        'why': '工具主动拒绝是为了保护，说明这条路走不通，要换路',
+    },
+    'USER_NOT_IN_GROUP': {
+        'next_steps': [
+            '查一下该用户实际在哪些组',
+            '说明情况并让人确认是不是记错组了',
+        ],
+        'forbidden': [
+            '不要猜一个组操作',
+        ],
+        'why': '用户可能被移到别的组了',
+    },
+    'API_ERROR': {
+        'next_steps': [
+            '如实说明是技术故障（不是参数问题）',
+            '问用户要不要重试一次',
+            '若仍失败，建议查服务端日志',
+        ],
+        'forbidden': [
+            '不要连续自动重试 3 次',
+            '不要编造原因（「可能是网络问题」）',
+        ],
+        'why': '底层故障要如实说，猜原因会误导排查方向',
+    },
+    'TOOL_ERROR': {
+        'next_steps': [
+            '如实说明工具执行异常',
+            '把 detail 里的技术信息简要说明',
+        ],
+        'forbidden': [
+            '不要假装成功',
+        ],
+        'why': '工具自身异常，需要开发介入',
+    },
+}
+
+
+class ToolResult:
+    """统一返回结构。
+
+    失败时自动附带 next_steps / forbidden / why，让 AI 不用去别处检索就知道怎么办。
+    """
+
+    def __init__(self, ok, data=None, error_code=None, detail=None,
+                 message_for_user='', suggestions=None, warnings=None):
+        self.ok = ok
+        self.data = data
+        self.error_code = error_code
+        self.detail = detail
+        self.message_for_user = message_for_user
+        self.suggestions = suggestions or []
+        self.warnings = warnings or []
+
+    def to_dict(self):
+        if self.ok:
+            return {
+                'ok': True,
+                'data': self.data,
+                'warnings': self.warnings,
+                'message_for_user': self.message_for_user,
+            }
+        out = {
+            'ok': False,
+            'error_code': self.error_code,
+            'detail': self.detail,
+            'message_for_user': self.message_for_user,
+            'suggestions': self.suggestions,
+        }
+        playbook = _ERROR_PLAYBOOK.get(self.error_code)
+        if playbook:
+            out['next_steps'] = list(playbook['next_steps'])
+            out['forbidden'] = list(playbook['forbidden'])
+            out['why'] = playbook['why']
+        return out
+
+
+class LdsClient:
+    """LDS HTTP 客户端。只管发请求，不管业务。"""
+
+    def __init__(self, base=BASE, login=None):
+        self.base = base.rstrip('/')
+        self.login = login or DEFAULT_LOGIN
+        self.token = None
+        self._login()
+
+    def _login(self):
+        if not self.login.get('password'):
+            raise RuntimeError(
+                '未配置 LDS_PASSWORD 环境变量。'
+                'LDS 登录密码不再硬编码在源码里，请通过环境变量传入。')
+        st, js = self._raw('/sys/login/userLogin', self.login, 'POST', token=None)
+        if not js or js.get('code') != 200:
+            raise RuntimeError('登录失败: HTTP=%s %s' % (st, js))
+        self.token = js['data']['token']
+
+    def _raw(self, path, body=None, method='GET', token='__use__'):
+        url = self.base + path
+        data = json.dumps(body).encode('utf-8') if body is not None else None
+        req = urllib.request.Request(url, data=data, method=method)
+        req.add_header('Content-Type', 'application/json')
+        tok = self.token if token == '__use__' else token
+        if tok:
+            req.add_header('Authorization-Lds', tok)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.status, json.loads(r.read().decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            try:
+                return e.code, json.loads(e.read().decode('utf-8'))
+            except Exception:
+                return e.code, None
+        except Exception as e:
+            return 0, {'_transport_error': str(e)}
+
+    # ---------- 原始接口封装 ----------
+    def get_user_detail_raw(self, user_id):
+        """调 getByIdQueryUser。注意：无角色用户会 500，必须由调用方处理"""
+        return self._raw('/sys/user/getByIdQueryUser?userId=%s' % user_id)
+
+    def get_user_bindings(self, user_id):
+        """调 getUserFactoryAndRole。稳定接口"""
+        return self._raw('/sys/user/getUserFactoryAndRole?userId=%s' % user_id)
+
+    def list_users_raw(self, page_no=1, page_size=50, **filters):
+        body = {'pageNo': page_no, 'pageSize': page_size}
+        body.update(filters)
+        return self._raw('/sys/user/getUserList', body, 'POST')
+
+    def list_all_users(self):
+        """全量用户（status=1）。注意：只返回启用的"""
+        return self._raw('/sys/user/list', None, 'GET')
+
+    def users_by_factory(self, factory_id):
+        """getUsers。返回 Map<userId, name>"""
+        return self._raw('/sys/user/getUsers', {'factoryId': factory_id}, 'GET')
+
+    def users_by_group(self, group_id):
+        """userGroup/userList。返回含关联记录 id"""
+        return self._raw('/sys/userGroup/userList?groupId=%s' % group_id)
+
+    def list_menu_roles(self):
+        return self._raw('/sys/role/menuRoleList', {'pageNo': 1, 'pageSize': 500}, 'POST')
+
+    def list_data_roles(self):
+        return self._raw('/sys/role/dataRoleList', {'pageNo': 1, 'pageSize': 500}, 'POST')
+
+    def list_factories(self):
+        return self._raw('/base/factory/list', {'pageNo': 1, 'pageSize': 200}, 'POST')
+
+    def list_areas(self, page_no=1, page_size=200):
+        """分页查库区。⚠️ 带数据权限过滤：登录人数据角色没绑库区时 total=0。
+        依据 LdsAreaManageServiceImpl.getAreaManagePage 第 94-100、110 行。"""
+        return self._raw('/storage/area/page', {'pageNo': page_no, 'pageSize': page_size}, 'POST')
+
+    def list_all_areas(self):
+        """全部未锁定、未删除的库区，不做数据权限过滤。
+
+        依据 LdsAreaManageServiceImpl.getAllArea 第 142-149 行：
+          eq(lockEnable, NOT_LOCK) + eq(isDeleted, NOT_DELETE)
+        与 LDS 界面「角色绑库区」那个树（getGeneralTree 第 252 行）同源，
+        所以这里拿到的就是要勾选的清单。
+
+        注意：接口只挂了 @PostMapping（LdsAreaManageController 第 233 行），
+        GET 会返回 405，所以必须 POST。
+        """
+        return self._raw('/storage/area/getAllArea', {}, 'POST')
+
+    def get_area_by_id(self, area_id):
+        """按 id 查单个库区，不做 lockEnable / 数据权限过滤。
+
+        依据 LdsAreaManageController 第 76 行 getAreaManage：
+          areaManageService.getById(id)
+        没有 lock_enable 条件，也没有角色过滤，所以能查到锁定库区
+        和登录人无权访问的库区。
+
+        为什么需要它：getAllArea 源码里硬过滤了 lock_enable=NOT_LOCK(1)
+        （LdsAreaManageServiceImpl 第 142-149 行），lock_enable=0 或 NULL
+        的库区永远查不到。而角色绑定里确实存在这类库区，
+        不补这一步，它们会被翻译成 null，并在写入时被误判为「不存在」。
+        """
+        return self._raw('/storage/area/getAreaManage?id=%s' % int(area_id), None, 'GET')
+
+    # ---------- 定时任务（J1~J4 用） ----------
+    def list_jobs_raw(self, page_no=1, page_size=200, job_class_name=None, status=None):
+        """分页查定时任务。status=1 启用 / 0 停用。jobClassName 是模糊匹配。"""
+        body = {'pageNo': page_no, 'pageSize': page_size}
+        if job_class_name:
+            body['jobClassName'] = job_class_name
+        if status is not None:
+            body['status'] = status
+        return self._raw('/lds/quartzJob/list', body, 'POST')
+
+    def get_job_raw(self, job_id):
+        """按 id 查单个任务。
+
+        ⚠️ 实测：id 不存在或非数字时，接口返回 HTTP 200 + code 200 + data=null，
+        不会报错。调用方必须自己判空。
+        """
+        return self._raw('/lds/quartzJob/queryById?id=%s' % job_id, None, 'GET')
+
+    def resume_job_raw(self, job_id):
+        """启动任务：同时改库 status=1 和 Redis 开关 true。
+
+        依据 LdsQuartzJobServiceImpl.resumeJob 第 100-115 行。
+        """
+        return self._raw('/lds/quartzJob/resume?id=%s' % job_id, None, 'GET')
+
+    def pause_job_raw(self, job_id):
+        """停止任务：同时改库 status=0 和 Redis 开关 false。
+
+        依据 LdsQuartzJobServiceImpl.pause 第 119-132 行。
+        """
+        return self._raw('/lds/quartzJob/pause?id=%s' % job_id, None, 'GET')
+
+    def list_groups(self):
+        return self._raw('/sys/userGroup/listAll', None, 'GET')
+
+    def create_user_raw(self, payload):
+        return self._raw('/sys/user/insert', payload, 'POST')
+
+    def update_user_raw(self, payload):
+        return self._raw('/sys/user/update', payload, 'POST')
+
+    def delete_users_raw(self, ids):
+        return self._raw('/sys/user/%s' % ','.join(str(i) for i in ids), None, 'DELETE')
+
+    def group_insert_raw(self, payload):
+        return self._raw('/sys/userGroup/insert', payload, 'POST')
+
+    def group_update_raw(self, payload):
+        return self._raw('/sys/userGroup/update', payload, 'POST')
+
+    def group_delete_raw(self, gid):
+        return self._raw('/sys/userGroup/%s' % gid, None, 'DELETE')
+
+    def group_remove_member_raw(self, link_id):
+        return self._raw('/sys/userGroup/user/%s' % link_id, None, 'DELETE')
+
+    # ---------- 数据角色-库区绑定（T11/T12 用） ----------
+    def get_role_areas(self, role_id):
+        """查角色绑定的资源 id 列表。返回形如 ["R1725514691", "A123"]"""
+        return self._raw('/sys/roleArea/getRoleArea?roleId=%s' % role_id, None, 'GET')
+
+    def get_role_detail(self, role_id):
+        """按 id 查单个角色。
+
+        ⚠️ 不能用 /sys/role/getByIdQueryRole：
+        SysRoleController 第 186 行的方法只接受 type / factoryId 两个参数，
+        根本没有 id 参数，传 id 会被忽略并返回「全部启用角色」的 List
+        （实测 id=36 和 id=2 都返回同样的 41 条），拿它当单个角色用会崩。
+
+        改用角色列表按 id 匹配。列表接口本身按登录人工厂过滤
+        （SysRoleServiceImpl.list 第 91 行），所以跨工厂的角色查不到。
+        """
+        for path in ('/sys/role/dataRoleList', '/sys/role/menuRoleList'):
+            st, js = self._raw(path, {'pageNo': 1, 'pageSize': 500}, 'POST')
+            if not _ok(js):
+                continue
+            for r in ((js.get('data') or {}).get('records') or []):
+                if r.get('id') == role_id:
+                    return st, {'code': 200, 'data': r}
+        return 404, {'code': 404,
+                     'message': '角色 id=%s 不存在，或不属于当前登录工厂' % role_id}
+
+    def update_role_areas_raw(self, role_id, area_tokens):
+        """设置数据角色绑定的库区。⚠️ 全量覆盖，不是追加。
+
+        源码 SysRoleServiceImpl.updateAreaRole：
+          先 remove 掉该 role_id 的全部 SysRoleArea，再 saveBatch 传入的列表。
+        """
+        st, js = self.get_role_detail(role_id)
+        info = {}
+        if _ok(js) and js.get('data'):
+            info = js['data']
+        payload = {
+            'id': role_id,
+            'roleCode': info.get('roleCode'),
+            'roleName': info.get('roleName'),
+            'roleType': info.get('roleType', 1),
+            'status': info.get('status', 1),
+            'remark': info.get('remark'),
+            'factoryId': info.get('factoryId'),
+            'areaList': area_tokens,
+        }
+        return self._raw('/sys/role/updateRole', payload, 'POST')
+
+
+
+def _ok(js):
+    return bool(js) and js.get('code') == 200
+
+
+def _msg(js):
+    if not js:
+        return '接口无返回'
+    return js.get('message') or js.get('msg') or str(js.get('code'))

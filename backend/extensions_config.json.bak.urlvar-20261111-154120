@@ -1,0 +1,252 @@
+{
+  "mcpServers": {
+    "team-agent": {
+      "type": "stdio",
+      "command": "/home/pc/deer-flow/backend/.venv/bin/python",
+      "args": [
+        "/home/pc/deerflow-ops/mcp/team_agent_mcp.py"
+      ],
+      "description": "平台内动态组队：创建/查询/停用 agent 池角色（managed-subagents），供 dynamic-team 技能调用",
+      "enabled": true
+    },
+    "wecom-contact": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/contact?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjYGlGrEvJavRRsXr0pNTFQQ",
+      "enabled": true,
+      "description": "企业微信通讯录：查成员/部门/手机/邮箱"
+    },
+    "wecom-msg": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/msg?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjH8VdowRT5prJ8TJg_5U_wQ",
+      "enabled": true,
+      "description": "企业微信消息：发送/接收会话消息"
+    },
+    "wecom-mail": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/mail?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIj-K_Xqa37krERul7OMO7MeQ",
+      "enabled": true,
+      "description": "企业微信邮箱：查收发邮件"
+    },
+    "wecom-doc": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/doc?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjTsvXLUx4kn3Noguj91UWmA",
+      "enabled": true,
+      "description": "企业微信文档：读写在线文档"
+    },
+    "wecom-todo": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/todo?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIj2PYaDSpc4Xfhly86Y26PEA",
+      "enabled": true,
+      "description": "企业微信待办：创建/查询待办"
+    },
+    "wecom-schedule": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/schedule?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIj8snJTWETZu32oy8LuZJF1Q",
+      "enabled": true,
+      "description": "企业微信日程：创建/查询日程"
+    },
+    "wecom-meeting": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/meeting?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjWvkqjGb2NHyQrLElWGyMlw",
+      "enabled": true,
+      "description": "企业微信会议：预约/查询会议"
+    },
+    "wecom-disk": {
+      "type": "http",
+      "url": "https://qyapi.weixin.qq.com/mcp/v2/bot/disk?apikey=CcLd7A26z9Hlaz4TLSyCWeDJ8Mm71FcYbWyB_gVIcyvP_O8Mvin1zNcq1HDmSlIjeYnY2kT9-HqxWN2cYtaAIw",
+      "enabled": true,
+      "description": "企业微信微盘：文件读写"
+    },
+    "lds": {
+      "type": "stdio",
+      "command": "/home/pc/deer-flow/backend/.venv/bin/python",
+      "args": [
+        "/home/pc/deer-flow/backend/lds_tools/lds_mcp_fastmcp.py"
+      ],
+      "env": {
+        "PATH": "/home/pc/deer-flow/backend/.venv/bin:/usr/local/bin:/usr/bin:/bin",
+        "HOME": "/home/pc",
+        "LANG": "C.UTF-8",
+        "PYTHONIOENCODING": "utf-8",
+        "LDS_BASE_URL": "$LDS_BASE_URL",
+        "LDS_USERNAME": "$LDS_USERNAME",
+        "LDS_PASSWORD": "$LDS_PASSWORD",
+        "LDS_FACTORY": "$LDS_FACTORY",
+        "LDS_ALLOW_WRITE": "true"
+      },
+      "description": "LDS 用户与用户组管理（8 个工具，只读模式）",
+      "enabled": true
+    },
+    "lds-user": {
+      "type": "stdio",
+      "command": "/home/pc/deer-flow/backend/.venv/bin/python",
+      "args": [
+        "/home/pc/deer-flow/backend/lds_tools/lds_user_mcp.py"
+      ],
+      "env": {
+        "PATH": "/home/pc/deer-flow/backend/.venv/bin:/usr/local/bin:/usr/bin:/bin",
+        "HOME": "/home/pc",
+        "LANG": "C.UTF-8",
+        "PYTHONIOENCODING": "utf-8",
+        "LDS_BASE_URL": "$LDS_BASE_URL",
+        "LDS_USERNAME": "$LDS_USERNAME",
+        "LDS_PASSWORD": "$LDS_PASSWORD",
+        "LDS_FACTORY": "$LDS_FACTORY",
+        "LDS_ALLOW_WRITE": "true"
+      },
+      "description": "LDS 用户与权限（12 工具）",
+      "enabled": true
+    },
+    "lds-job": {
+      "type": "stdio",
+      "command": "/home/pc/deer-flow/backend/.venv/bin/python",
+      "args": [
+        "/home/pc/deer-flow/backend/lds_tools/lds_job_mcp.py"
+      ],
+      "env": {
+        "PATH": "/home/pc/deer-flow/backend/.venv/bin:/usr/local/bin:/usr/bin:/bin",
+        "HOME": "/home/pc",
+        "LANG": "C.UTF-8",
+        "PYTHONIOENCODING": "utf-8",
+        "LDS_BASE_URL": "$LDS_BASE_URL",
+        "LDS_USERNAME": "$LDS_USERNAME",
+        "LDS_PASSWORD": "$LDS_PASSWORD",
+        "LDS_FACTORY": "$LDS_FACTORY",
+        "LDS_ALLOW_WRITE": "true"
+      },
+      "description": "LDS 定时任务（4 工具）",
+      "enabled": true
+    },
+    "lds-updown": {
+      "type": "stdio",
+      "command": "/home/pc/deer-flow/backend/.venv/bin/python",
+      "args": [
+        "/home/pc/deer-flow/backend/lds_tools/lds_updown_mcp.py"
+      ],
+      "env": {
+        "PATH": "/home/pc/deer-flow/backend/.venv/bin:/usr/local/bin:/usr/bin:/bin",
+        "HOME": "/home/pc",
+        "LANG": "C.UTF-8",
+        "PYTHONIOENCODING": "utf-8",
+        "LDS_BASE_URL": "$LDS_BASE_URL",
+        "LDS_USERNAME": "$LDS_USERNAME",
+        "LDS_PASSWORD": "$LDS_PASSWORD",
+        "LDS_FACTORY": "$LDS_FACTORY",
+        "LDS_ALLOW_WRITE": "true"
+      },
+      "description": "LDS 上下料规则（11 工具）",
+      "enabled": true
+    },
+    "sag2": {
+      "type": "stdio",
+      "command": "/home/pc/sag2-mcp/.venv/bin/python",
+      "args": [
+        "/home/pc/sag2-mcp/server.py"
+      ],
+      "cwd": "/home/pc/sag2-mcp",
+      "env": {
+        "SAG2_CORPUS": "/home/pc/sag2-mcp/corpus",
+        "SAG2_INDEX_DIR": "/home/pc/sag2-mcp/indexes",
+        "SAG2_SCORER": "bm25",
+        "SAG2_SCRIPTS": "/home/pc/sag2-src/sag2/scripts",
+        "SAG2_DEERFLOW_HOME": "/home/pc/deer-flow/backend/.deer-flow"
+      },
+      "enabled": false,
+      "description": "SAG2 本地语料多跳检索（SQLite FTS5 + BM25，离线，不调嵌入模型）"
+    },
+    "sag_official": {
+      "enabled": true,
+      "type": "http",
+      "url": "http://127.0.0.1:8040/mcp/",
+      "headers": {
+        "Authorization": "$SAG_OFFICIAL_AUTH"
+      },
+      "tool_name_prefix": true,
+      "session_init_timeout": 60,
+      "description": "官方 SAG 参考应用的 HTTP MCP（事件-实体超边检索 + 原文溯源 + 自带管理界面）",
+      "routing": {
+        "mode": "prefer",
+        "priority": 85,
+        "keywords": [
+          "sag",
+          "知识库",
+          "知识图谱"
+        ]
+      },
+      "tools": {
+        "search": {
+          "routing": {
+            "mode": "prefer",
+            "priority": 95,
+            "keywords": [
+              "按语义检索内部资料并返回原文片段与 chunk_id"
+            ]
+          }
+        },
+        "grep": {
+          "routing": {
+            "mode": "prefer",
+            "priority": 90,
+            "keywords": [
+              "按字面查找专名、编号、固定短语、代码"
+            ]
+          }
+        },
+        "read": {
+          "routing": {
+            "mode": "prefer",
+            "priority": 80,
+            "keywords": [
+              "按行读取文档正文，查看连续上下文"
+            ]
+          }
+        },
+        "outline": {
+          "routing": {
+            "mode": "prefer",
+            "priority": 75,
+            "keywords": [
+              "查看文档章节树，按章节定位内容"
+            ]
+          }
+        },
+        "get_chunk": {
+          "routing": {
+            "mode": "prefer",
+            "priority": 70,
+            "keywords": [
+              "按 chunk_id 取完整原文，用于引用核对"
+            ]
+          }
+        },
+        "list_sources": {
+          "routing": {
+            "mode": "prefer",
+            "priority": 60,
+            "keywords": [
+              "查看有哪些知识来源及其文档数与分块数"
+            ]
+          }
+        },
+        "list_documents": {
+          "routing": {
+            "mode": "prefer",
+            "priority": 55,
+            "keywords": [
+              "查看某来源下的文档清单与处理状态"
+            ]
+          }
+        },
+        "get_entity": {
+          "routing": {
+            "mode": "prefer",
+            "priority": 50,
+            "keywords": [
+              "查找人物、组织或概念及其在资料中的上下文"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

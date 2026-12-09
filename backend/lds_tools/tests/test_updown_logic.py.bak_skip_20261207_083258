@@ -1,0 +1,200 @@
+# -*- coding: utf-8 -*-
+"""上下料 / 库位控制 判定逻辑回归测试。
+
+只测纯函数，不需要 LDS 服务、不写任何数据。
+
+跑法：
+    cd /home/pc/deer-flow/backend/lds_tools && python tests/test_updown_logic.py
+
+覆盖的是「改一次判定就会伤到别处」的那几块：
+  类型判定 / 库区角色判定 / 端点映射 / 标签一致性 / 控制信息冲突
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import tools_updown_write as W
+
+
+def _hits(text, names):
+    """按库区名在归一化文本里的真实位置造 hits，供 _classify_area_roles 用。"""
+    t = W._normalize_text(text)
+    out = []
+    for i, n in enumerate(names):
+        p = t.find(n)
+        if p >= 0:
+            out.append({'id': i + 1, 'name': n, 'pos': p, 'len': len(n)})
+    out.sort(key=lambda x: x['pos'])
+    return out
+
+
+def _a(id_, name, code=None):
+    return {'id': id_, 'name': name, 'code': code or name}
+
+
+# ---------------------------------------------------------------- 类型判定
+def test_detect_type_explicit():
+    assert W._detect_type('类型：上料 匹配条件：A')[0] == 0
+    assert W._detect_type('类型：下料 匹配条件：A')[0] == 1
+    assert W._detect_type('类型：空满交换 匹配条件：A')[0] == 2
+
+
+def test_detect_type_signal():
+    assert W._detect_type('收到机台上料信号，从架上取满料')[0] == 0
+    assert W._detect_type('收到机台下料信号')[0] == 1
+
+
+def test_detect_type_recycle():
+    # 场景22：空托盘回收 = 把东西取走 = 下料
+    assert W._detect_type('收到切叠上机台空托盘回收信号')[0] == 1
+    assert W._detect_type('把空托盘搬回缓存架')[0] == 1
+
+
+def test_detect_type_state_only_is_not_intent():
+    # 只有状态、没有动作意愿 -> 判不出，必须追问
+    assert W._detect_type('卸货区库位有满料库存，原材料区库位有空库位')[0] is None
+
+
+def test_detect_type_tag_not_stolen_by_compound():
+    # 「上下料顺序」里的「下料」不能把「类型：上料」抢走
+    assert W._detect_type('类型：上料 匹配条件：A 上下料顺序：B')[0] == 0
+
+
+# ------------------------------------------------------------ 库区角色判定
+def test_classify_signal_phrase():
+    # 场景19/21 的句式：「收到 X 上料信号」-> X 是目的地
+    txt = '收到正极切叠上机台1的上料信号，从正极切叠上缓存架1取满料'
+    dest, src = W._classify_area_roles(txt, _hits(txt, ['正极切叠上机台1', '正极切叠上缓存架1']))
+    assert dest is not None and dest['name'] == '正极切叠上机台1'
+    assert src is not None and src['name'] == '正极切叠上缓存架1'
+
+
+def test_classify_state_phrase():
+    txt = '卸货区库位有满料库存，原材料区库位有空库位'
+    dest, src = W._classify_area_roles(txt, _hits(txt, ['卸货区', '原材料区']))
+    assert dest['name'] == '原材料区'
+    assert src['name'] == '卸货区'
+
+
+def test_classify_recycle_phrase():
+    # 「X 回收信号」-> X 是来源
+    txt = '收到切叠上机台空托盘回收信号，切叠上缓存架有空库位'
+    dest, src = W._classify_area_roles(txt, _hits(txt, ['切叠上机台', '切叠上缓存架']))
+    assert dest is not None and dest['name'] == '切叠上缓存架'
+    assert src is not None and src['name'] == '切叠上机台'
+
+
+def test_classify_unknown_returns_none():
+    txt = '甲库区和乙库区之间搬运'
+    assert W._classify_area_roles(txt, _hits(txt, ['甲库区', '乙库区'])) == (None, None)
+
+
+# -------------------------------------------------------------- 端点映射
+def test_map_by_type_direction():
+    S, E = _a(1, '架1'), _a(2, '机台1')
+    m, s, note = W._map_endpoints_by_type(0, S, E, None, None)
+    assert [x['name'] for x in m] == ['机台1']
+    assert [x['name'] for x in s] == ['架1']
+    assert '上料' in note
+
+    m, s, _ = W._map_endpoints_by_type(1, S, E, None, None)
+    assert [x['name'] for x in m] == ['架1']
+    assert [x['name'] for x in s] == ['机台1']
+
+
+def test_map_one_side_label():
+    S, E = _a(1, '架1'), _a(2, '机台1')
+    # 只给匹配条件：上料 -> 顺序补取货库区
+    m, s, _ = W._map_endpoints_by_type(0, S, E, [E], [])
+    assert [x['name'] for x in s] == ['架1']
+    # 只给命中顺序：上料 -> 匹配补目的库区
+    m, s, _ = W._map_endpoints_by_type(0, S, E, [], [S])
+    assert [x['name'] for x in m] == ['机台1']
+
+
+def test_map_multi_match():
+    S = _a(1, '架1')
+    M = [_a(2, '机台8'), _a(3, '机台9')]
+    m, s, _ = W._map_endpoints_by_type(0, S, None, M, [S])
+    assert len(m) == 2 and len(s) == 1
+
+
+def test_map_incomplete():
+    assert W._map_endpoints_by_type(0, None, None, [], [])[0] is None
+
+
+# ---------------------------------------------------- 标签与类型一致性校验
+def test_label_conflict_rejected():
+    S, E = _a(1, '架1'), _a(2, '机台1')
+    try:
+        W._map_endpoints_by_type(0, S, E, [S], [E], roles_confident=True)
+    except W._LabelTypeConflict:
+        return
+    raise AssertionError('上料把匹配条件写成货源端，应当被拒')
+
+
+def test_label_correct_passes():
+    S, E = _a(1, '架1'), _a(2, '机台1')
+    m, s, _ = W._map_endpoints_by_type(0, S, E, [E], [S], roles_confident=True)
+    assert [x['name'] for x in m] == ['机台1']
+
+
+def test_label_no_false_reject_when_roles_guessed():
+    # 角色靠出现顺序兜底时 start/end 没有语义，不能拿它否定用户标签
+    S, E = _a(1, '机台1'), _a(2, '架1')
+    m, s, _ = W._map_endpoints_by_type(0, S, E, [E], [S], roles_confident=False)
+    assert [x['name'] for x in m] == ['架1']
+
+
+# ---------------------------------------------------------- 控制信息冲突
+def test_control_conflicts_blocking():
+    from tools_location_control import _check_conflicts
+    assert _check_conflicts({'emptyContainerIn': 1, 'containerEmptyOut': 1})
+    assert _check_conflicts({'fullContainerOut': 1, 'containerFullOut': 1})
+    assert _check_conflicts({'inLocation': 1, 'emptyLocationIn': 1})
+
+
+def test_control_conflicts_legal_pair():
+    from tools_location_control import _check_conflicts
+    assert not _check_conflicts({'fullLocationOut': 1, 'emptyLocationIn': 1})
+
+
+# -------------------------------------------------------- 控制信息语义映射
+def test_control_semantic_business_phrase():
+    from tools_location_control import _match_semantic
+    hits, _ = _match_semantic('上机台空了要补满卷')
+    assert 'emptyLocationIn' in hits
+    hits, _ = _match_semantic('空卷筒留在机台上要收走')
+    assert 'containerEmptyOut' in hits
+
+
+def test_plan_does_not_crash_without_area_hints():
+    """没有起终点标签、也解析不到两个库区时，plan 不能崩（曾 NameError: _dest）。"""
+    import lds_client
+    c = lds_client.LdsClient()
+    desc = '收到一个不存在的库区甲乙丙的上料信号'
+    r = W._impl_lds_plan_updown_rule(c, desc)
+    # 不关心它给出什么结论，只要求它返回而不是抛异常
+    assert r is not None
+
+
+def _main():
+    tests = [(n, f) for n, f in sorted(globals().items())
+             if n.startswith('test_') and callable(f)]
+    ok = fail = 0
+    for n, f in tests:
+        try:
+            f()
+            ok += 1
+            print('  OK   %s' % n)
+        except Exception as e:
+            fail += 1
+            print('  FAIL %s -> %s' % (n, str(e)[:160]))
+    print()
+    print('%d passed, %d failed' % (ok, fail))
+    return 1 if fail else 0
+
+
+if __name__ == '__main__':
+    sys.exit(_main())

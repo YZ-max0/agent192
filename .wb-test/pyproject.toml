@@ -1,0 +1,17 @@
+[project]
+name = "workbuddy-admin"
+version = "0.1.0"
+description = "DeerFlow 扩展：在界面里维护 WorkBuddy 反代的 API Key 与模型选择"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["deerflow-extension-api>=0.2,<0.3"]
+
+[project.urls]
+Repository = "https://github.com/YZ-max0/workbuddy-deerflow"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["workbuddy_admin"]
