@@ -3,8 +3,7 @@
   "port": 8520,
   "accessToken": "wb-DF-2026-11-token-8f3a41c9d2",
   "auth": {
-    "mode": "api-key",
-    "apiKey": "ck_g6m5xuix8tfk.21aSGZzIkHuEAEYCsGXkCs8Hith0Dc6a-FE7HqgDbMA"
+    "mode": "api-key"
   },
   "upstream": {
     "catalogTtlMs": 600000,
@@ -14,7 +13,8 @@
       "enabled": true,
       "identity": "You are CodeBuddy, an AI coding assistant.",
       "brands": [
-        "DeepSeek Harness"
+        "DeepSeek Harness",
+        "DeerFlow"
       ],
       "replacements": []
     }
@@ -23,9 +23,8 @@
     "enabled": [
       "deepseek-v4.1-flash",
       "glm-5.3-flash",
-      "glm-5.3-flashx",
-      "hy4flash",
-      "hy4flash-free",
+      "hy4.1-flash",
+      "hy4.1-flash-paid",
       "mimo-v2.6-pro",
       "minimax-m3.1-flash"
     ],
@@ -55,8 +54,8 @@
       "deepseek-v4.1-flash": {
         "thinking": {
           "levels": [
-            "medium",
-            "high"
+            "high",
+            "medium"
           ],
           "default": "high",
           "required": true
@@ -91,6 +90,36 @@
           "default": "high",
           "required": true
         }
+      },
+      "mimo-v2.6-pro": {
+        "thinking": {
+          "levels": [
+            "high",
+            "medium"
+          ],
+          "default": "high",
+          "required": true
+        }
+      },
+      "hy4.1-flash": {
+        "thinking": {
+          "levels": [
+            "medium",
+            "high"
+          ],
+          "default": "high",
+          "required": true
+        }
+      },
+      "hy4.1-flash-paid": {
+        "thinking": {
+          "levels": [
+            "medium",
+            "high"
+          ],
+          "default": "high",
+          "required": true
+        }
       }
     },
     "add": [],
@@ -106,8 +135,31 @@
     }
   },
   "keys": {
-    "fallback": "default",
-    "default": null,
-    "byUser": {}
+    "byUser": {
+      "41db9269-dfeb-4290-bfd6-5748fcb58138": {
+        "apiKey": "ck_g819trxjgjy8.YH1B9XlGKGmkWkM-VAsV0eTIr_RN7Ft_I8v6q_uZmpw"
+      },
+      "bd1a4426-c85d-45f8-a593-d9c2b0fd9da7": {
+        "apiKey": "ck_g6t45838ye4g.aaTX9QLL1hf2ed3r4nI_YwL7mpdON-YY9Z5O23Avnhw"
+      },
+      "a0a702bc-ccd4-4ca9-973b-223a3c399c29": {
+        "apiKey": "ck_g6t558f1gcg0.jVKg41nA_jUfSrQJulCpb5iZyFyo7H9_bRgrjjAI5Ms"
+      },
+      "4c589c8d-9aa5-4f36-9d87-e84cf565113c": {
+        "sessionFile": "/home/pc/deer-flow/workbuddy-proxy/conf/sessions/user-4c589c8d-9aa5-4f36-9d87-e84cf565113c.json",
+        "label": "果粒陈"
+      },
+      "3735c4b6-a5a4-4fb2-8c9b-cbdbe08e120d": {
+        "sessionFile": "/home/pc/deer-flow/workbuddy-proxy/conf/sessions/user-3735c4b6-a5a4-4fb2-8c9b-cbdbe08e120d.json",
+        "label": "姚卓"
+      },
+      "b60f4a56-850b-4459-883d-54f099d8e55d": {
+        "sessionFile": "/home/pc/deer-flow/workbuddy-proxy/conf/sessions/user-b60f4a56-850b-4459-883d-54f099d8e55d.json",
+        "label": "姚卓"
+      },
+      "7eb10946-1785-442c-a02b-2c24cc6afef4": {
+        "apiKey": "ck_g8pwrfue524g.DtNKGrsWWvg4QDxKDHtmI8aBTosm8SVjJxIPbvvVbUE"
+      }
+    }
   }
 }

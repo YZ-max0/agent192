@@ -21,11 +21,11 @@ export const DEFAULTS = Object.freeze({
     rewrite: {
       enabled: true,
       identity: "You are CodeBuddy, an AI coding assistant.",
-      brands: ["DeepSeek Harness"],
+      brands: ["DeepSeek Harness", "DeerFlow"],
       replacements: [],
     },
   },
-  keys: { default: null, byUser: {}, fallback: "default" },
+  keys: { byUser: {} },
   models: { enabled: null, whitelist: null, hide: [], overrides: {}, add: [], defaultThinking: null },
 });
 
@@ -64,7 +64,7 @@ export async function loadConfig(path, env = process.env) {
     if (!Array.isArray(config.models?.[key])) config.models[key] = [];
   }
   if (config.keys?.byUser === null || typeof config.keys?.byUser !== "object") config.keys.byUser = {};
-  if (config.keys.fallback !== "reject") config.keys.fallback = "default";
+  // 旧配置里的公共凭据字段（keys.default / keys.fallback / auth.apiKey）已废弃：加载时忽略，不迁移，不兜底。
   if (config.models?.overrides === null || typeof config.models?.overrides !== "object") config.models.overrides = {};
   if (config.models?.defaultThinking !== null && typeof config.models?.defaultThinking !== "object") {
     config.models.defaultThinking = null;

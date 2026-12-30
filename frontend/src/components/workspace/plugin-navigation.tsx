@@ -29,6 +29,7 @@ export function PluginNavigation() {
       <SidebarMenu>
         {pages.map(({ surface, href, icon }) => {
           const Icon = extensionIcon(icon);
+          const isImage = typeof icon === "string" && (icon.startsWith("/") || icon.startsWith("data:image/"));
           const title = pluginPageTitle(surface, locale);
           return (
             <SidebarMenuItem key={href}>
@@ -38,7 +39,11 @@ export function PluginNavigation() {
                 tooltip={title}
               >
                 <Link href={href}>
-                  <Icon />
+                  {isImage ? (
+                    <img src={icon} alt="" className="size-4 shrink-0 rounded-sm object-contain" />
+                  ) : (
+                    <Icon />
+                  )}
                   <span>{title}</span>
                 </Link>
               </SidebarMenuButton>

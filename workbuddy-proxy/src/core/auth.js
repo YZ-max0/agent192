@@ -53,7 +53,12 @@ export function parseWorkBuddySessionRouting(value) {
   return createWorkBuddySessionRoutingState(parsed?.enabled, parsed?.bindings, parsed?.lastUsed);
 }
 
-const BASE_URL = "https://copilot.tencent.com/v2/plugin";
+const DEFAULT_PLUGIN_BASE = "https://copilot.tencent.com/v2/plugin";
+
+/** 登录类接口的基址；可用 WORKBUDDY_PLUGIN_BASE 覆盖（测试与私有网关）。 */
+function pluginBase() {
+  return process.env.WORKBUDDY_PLUGIN_BASE || DEFAULT_PLUGIN_BASE;
+}
 export const CODEBUDDY_CLIENT_VERSION = "2.184.0";
 export function codeBuddyHeaders(input) {
   const headers = new Headers(input);
@@ -106,7 +111,7 @@ async function responseBody(response, action) {
 async function request(path, options, action) {
   let response;
   try {
-    response = await fetch(`${BASE_URL}${path}`, options);
+    response = await fetch(`${pluginBase()}${path}`, options);
   } catch (error) {
     if (options.signal?.aborted) throw new Error(`${action}已取消`, { cause: error });
     throw new Error(`${action}无法连接 WorkBuddy 中国站`, { cause: error });
@@ -130,7 +135,7 @@ async function poll(path, headers, action, timeoutMs, signal) {
     await delay(1000, undefined, { signal });
     let response;
     try {
-      response = await fetch(`${BASE_URL}${path}`, { headers: { ...REQUEST_HEADERS, ...headers }, signal });
+      response = await fetch(`${pluginBase()}${path}`, { headers: { ...REQUEST_HEADERS, ...headers }, signal });
     } catch (error) {
       if (signal?.aborted) throw new Error(`${action}已取消`, { cause: error });
       continue;
@@ -338,7 +343,8 @@ export function workBuddySessionAccounts(store) {
   }));
 }
 
-export async function loginWorkBuddy(onAuthUrl, signal) {
+/** 第一步：创建登录会话，拿到需要用户在浏览器打开的地址。 */
+export async function startWorkBuddyLogin({ signal } = {}) {
   const state = await request("/auth/state?platform=CLI", {
     method: "POST",
     headers: { ...REQUEST_HEADERS, ...NO_ACCOUNT_HEADERS },
@@ -346,28 +352,49 @@ export async function loginWorkBuddy(onAuthUrl, signal) {
     signal,
   }, "创建 WorkBuddy 登录会话");
   if (!state?.state || !state?.authUrl) throw new Error("WorkBuddy 登录接口没有返回登录地址");
-  try {
-    await openBrowser(state.authUrl);
-    onAuthUrl?.(state.authUrl, true);
-  } catch {
-    onAuthUrl?.(state.authUrl, false);
+  return { state: state.state, authUrl: state.authUrl };
+}
+
+/** 第二步（非阻塞）：问一次上游是否已授权；未授权返回 { status: "pending" }。 */
+export async function probeWorkBuddyLogin(pending, { signal } = {}) {
+  const response = await fetch(
+    `${pluginBase()}/auth/token?state=${encodeURIComponent(pending.state)}`,
+    { headers: { ...REQUEST_HEADERS, ...NO_ACCOUNT_HEADERS }, signal },
+  );
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("WorkBuddy 登录已失效，请重新发起登录");
   }
-  const auth = calculateExpiresAt(await poll(
-    `/auth/token?state=${encodeURIComponent(state.state)}`,
-    NO_ACCOUNT_HEADERS,
-    "等待 WorkBuddy 登录",
-    10 * 60_000,
-    signal,
-  ));
+  const body = await responseBody(response, "等待 WorkBuddy 登录");
+  if (!response.ok || body?.code !== 0 || !body.data) return { status: "pending" };
+
+  const auth = calculateExpiresAt(body.data);
   if (!auth.accessToken || !auth.refreshToken) throw new Error("WorkBuddy 登录接口没有返回完整令牌");
   const account = await poll(
-    `/login/account?state=${encodeURIComponent(state.state)}`,
+    `/login/account?state=${encodeURIComponent(pending.state)}`,
     { ...enterpriseHeaders({ auth }), authorization: `Bearer ${auth.accessToken}`, ...NO_ID_HEADERS },
     "获取 WorkBuddy 账号",
     60_000,
     signal,
   );
-  return { auth, account: normalizeAccount(account, auth) };
+  return { status: "ok", auth, account: normalizeAccount(account, auth) };
+}
+
+export async function loginWorkBuddy(onAuthUrl, signal) {
+  const pending = await startWorkBuddyLogin({ signal });
+  try {
+    await openBrowser(pending.authUrl);
+    onAuthUrl?.(pending.authUrl, true);
+  } catch {
+    onAuthUrl?.(pending.authUrl, false);
+  }
+  // 阻塞等待：复用非阻塞探测，直到拿到令牌或超时。
+  const deadline = Date.now() + 10 * 60_000;
+  while (Date.now() < deadline) {
+    await delay(1500, undefined, { signal });
+    const result = await probeWorkBuddyLogin(pending, { signal });
+    if (result.status === "ok") return { auth: result.auth, account: result.account };
+  }
+  throw new Error("等待 WorkBuddy 登录超时");
 }
 
 export async function refreshWorkBuddySession(session, signal) {

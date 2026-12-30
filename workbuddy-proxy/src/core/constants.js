@@ -2,7 +2,8 @@ export const BASE_URL = "https://copilot.tencent.com/v2";
 export const CONFIG_URL = "https://copilot.tencent.com/v3/config";
 export const CHAT_URL = `${BASE_URL}/chat/completions`;
 
-export const DISPLAY_NAME = "WorkBuddy 中国区";
+/** 对外（页面/错误信息）使用的上游名称，不暴露具体厂商。 */
+export const DISPLAY_NAME = "上游服务";
 export const API_KEY_ENV = "WORKBUDDY_API_KEY";
 export const LEGACY_API_KEY_ENV = "CODEBUDDY_API_KEY";
 

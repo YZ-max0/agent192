@@ -34,7 +34,7 @@ export async function readSessionStore(file) {
   try {
     raw = await readFile(file, "utf8");
   } catch (error) {
-    throw missingCredential(`登录会话文件不存在（${file}），请先运行 workbuddy-proxy login`);
+    throw missingCredential("登录凭据不存在，请重新登录");
   }
   try {
     return parseWorkBuddySessions(raw);

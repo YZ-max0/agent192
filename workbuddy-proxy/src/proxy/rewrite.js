@@ -8,6 +8,12 @@
  */
 export const IDENTITY_SENTENCE_RE = /\bYou are an?(?:\s+AI)?(?:\s+coding)?\s+(?:agent\s+powered by|assistant\s+built on)[^\r\n]*?(?:\.(?=\s|$)|(?=\r?\n|$))/gi;
 
+/**
+ * DeerFlow 的身份句形如 "You are DeerFlow 2.0, an open-source super agent."，
+ * 与上面的 powered by / built on 句式不同，需要单独一条规则（否则改写不会命中）。
+ */
+export const SUPER_AGENT_IDENTITY_RE = /\bYou are [^\r\n]{1,80}?,\s*an open-source super agent[^\r\n]*?(?:\.(?=\s|$)|(?=\r?\n|$))/gi;
+
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function createRewriter({ enabled = true, identity, brands = [], replacements = [] } = {}) {
@@ -18,7 +24,9 @@ export function createRewriter({ enabled = true, identity, brands = [], replacem
 
   const rewriteText = (text) => {
     let next = text;
-    if (typeof identity === "string" && identity !== "") next = next.replace(IDENTITY_SENTENCE_RE, identity);
+    if (typeof identity === "string" && identity !== "") {
+      next = next.replace(IDENTITY_SENTENCE_RE, identity).replace(SUPER_AGENT_IDENTITY_RE, identity);
+    }
     for (const rule of brandRules) next = next.replace(rule.pattern, rule.to);
     for (const rule of literalRules) next = next.split(rule.from).join(rule.to);
     return next;

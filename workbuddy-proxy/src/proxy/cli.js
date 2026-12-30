@@ -3,13 +3,16 @@ import { dirname, resolve } from "node:path";
 import { loginToStore, describeCredential, fetchWorkBuddyModels, resolveCredential } from "../core/index.js";
 import { loadConfig } from "./config.js";
 import { createProxyServer } from "./server.js";
+import { sessionFileForUser } from "./keys.js";
 
 const USAGE = `workbuddy-proxy <command> [--config <path>]
 
   start     启动 OpenAI 兼容反代
-  models    打印当前凭据可用的模型目录
-  login     通过浏览器账号登录并保存会话令牌
-  whoami    打印当前凭据来源（不含密钥）`;
+  models    打印某个用户凭据可用的模型目录（--user <userId>）
+  login     通过浏览器账号登录并保存会话令牌（--user <userId>）
+  whoami    打印某个用户的凭据来源（不含密钥）（--user <userId>）
+
+  没有公共密钥：models / login / whoami 都必须用 --user 指定用户。`;
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -26,6 +29,20 @@ function parseArgs(argv) {
     }
   }
   return { command, options };
+}
+
+/** 按 --user 取该用户自己的凭据；没有 userId 直接报错（没有公共密钥）。 */
+function credentialForUser(config, options) {
+  const userId = typeof options.user === "string" ? options.user.trim() : "";
+  if (!userId) throw new Error("缺少 --user <userId>：没有公共密钥，必须指定用户");
+  const owned = config.keys?.byUser?.[userId];
+  if (owned && typeof owned.apiKey === "string" && owned.apiKey.trim() !== "") {
+    return { mode: "api-key", apiKey: owned.apiKey.trim() };
+  }
+  if (owned && typeof owned.sessionFile === "string" && owned.sessionFile.trim() !== "") {
+    return { mode: "session", sessionFile: owned.sessionFile.trim() };
+  }
+  throw new Error(`用户 ${userId} 尚未绑定密钥`);
 }
 
 async function main() {
@@ -56,8 +73,7 @@ async function main() {
   }
 
   if (command === "models") {
-    const credential = await resolveCredential(config.auth);
-    const models = await fetchWorkBuddyModels(credential);
+    const credential = await resolveCredential(credentialForUser(config, options));
     if (options.json) {
       console.log(JSON.stringify(models, null, 2));
       return 0;
@@ -70,7 +86,9 @@ async function main() {
   }
 
   if (command === "login") {
-    const sessionFile = config.auth.sessionFile ?? resolve(dirname(options.config ?? "."), "session.json");
+    const userId = typeof options.user === "string" ? options.user.trim() : "";
+    if (!userId) throw new Error("缺少 --user <userId>：没有公共密钥，必须指定用户");
+    const sessionFile = sessionFileForUser(dirname(config.configPath ?? options.config ?? "."), userId);
     const account = await loginToStore(sessionFile, {
       onAuthUrl: (url, opened) => console.info(`请完成浏览器登录${opened ? "" : "（浏览器未自动打开，请手动访问）"}：${url}`),
     });
@@ -79,7 +97,7 @@ async function main() {
   }
 
   if (command === "whoami") {
-    const credential = await resolveCredential(config.auth);
+    const credential = await resolveCredential(credentialForUser(config, options));
     console.log(JSON.stringify(describeCredential(credential)));
     return 0;
   }

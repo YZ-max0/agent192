@@ -1,3 +1,5 @@
+import { DISPLAY_NAME } from "./constants.js";
+
 /** OpenAI error `type` that matches an HTTP status when the caller does not name one. */
 export function typeForStatus(status) {
   if (status === 429) return "rate_limit_exceeded";
@@ -62,10 +64,10 @@ export function upstreamFailure({ status, headers, payload, fallbackMessage }) {
   const retryAfterMs = parseRetryAfter(headers?.get?.("retry-after"));
   const failure = businessError(payload);
   const upstreamCode = failure?.code;
-  const message = failure?.message || fallbackMessage || `WorkBuddy 请求失败（HTTP ${status}）`;
+  const message = failure?.message || fallbackMessage || `${DISPLAY_NAME} 请求失败（HTTP ${status}）`;
 
   if (status === 401 || status === 403) {
-    return new WorkBuddyError(`WorkBuddy 凭据无效或无权限（HTTP ${status}）：${message}`, "invalid_api_key", {
+    return new WorkBuddyError(`${DISPLAY_NAME} 凭据无效或无权限（HTTP ${status}）：${message}`, "invalid_api_key", {
       status: 401,
       type: "invalid_request_error",
       upstreamCode,
@@ -74,13 +76,13 @@ export function upstreamFailure({ status, headers, payload, fallbackMessage }) {
   if (failure?.code === "6004" || failure?.code === "11-128" && status === 429) {
     const resetAt = rateLimitResetAt(message);
     return new WorkBuddyError(
-      `WorkBuddy 当前模型触发频率限制${resetAt ? `，上游预计于 ${resetAt} 重置` : ""}：${message}`,
+      `${DISPLAY_NAME} 当前模型触发频率限制${resetAt ? `，上游预计于 ${resetAt} 重置` : ""}：${message}`,
       "rate_limit_exceeded",
       { status: 429, type: "rate_limit_exceeded", retryAfterMs, upstreamCode },
     );
   }
   if (status === 429) {
-    return new WorkBuddyError(`WorkBuddy 频率或额度受限：${message}`, "rate_limit_exceeded", {
+    return new WorkBuddyError(`${DISPLAY_NAME} 频率或额度受限：${message}`, "rate_limit_exceeded", {
       status: 429,
       type: "rate_limit_exceeded",
       retryAfterMs,
@@ -88,7 +90,7 @@ export function upstreamFailure({ status, headers, payload, fallbackMessage }) {
     });
   }
   if (status >= 500) {
-    return new WorkBuddyError(`WorkBuddy 上游错误（HTTP ${status}）：${message}`, "upstream_error", {
+    return new WorkBuddyError(`${DISPLAY_NAME} 上游错误（HTTP ${status}）：${message}`, "upstream_error", {
       status: 502,
       type: "upstream_error",
       retryAfterMs,
@@ -96,7 +98,7 @@ export function upstreamFailure({ status, headers, payload, fallbackMessage }) {
     });
   }
   if (failure) {
-    return new WorkBuddyError(`WorkBuddy 请求失败（HTTP ${status}，业务码 ${failure.code}）：${message}`, "invalid_request_error", {
+    return new WorkBuddyError(`${DISPLAY_NAME} 请求失败（HTTP ${status}，业务码 ${failure.code}）：${message}`, "invalid_request_error", {
       status: status === 200 ? 400 : status,
       type: "invalid_request_error",
       upstreamCode,

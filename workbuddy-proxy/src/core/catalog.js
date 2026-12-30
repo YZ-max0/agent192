@@ -1,3 +1,4 @@
+import { MAX_CATALOG_BYTES, readBoundedJson } from "./bounded.js";
 import { API_KEY_ENV, CONFIG_URL, DISCOVERY_TIMEOUT_MS, DISPLAY_NAME, EFFORTS, FALLBACK_MODELS, THINKING_LEVELS } from "./constants.js";
 import { WorkBuddyError } from "./errors.js";
 import { codeBuddyHeaders } from "./auth.js";
@@ -88,23 +89,23 @@ export async function fetchWorkBuddyModels(credential, options = {}) {
       signal: merged,
     });
   } catch (error) {
-    if (signal?.aborted) throw new WorkBuddyError("WorkBuddy 模型列表获取已取消", "discovery_aborted", { status: 499, cause: error });
+    if (signal?.aborted) throw new WorkBuddyError(`${DISPLAY_NAME} 模型列表获取已取消`, "discovery_aborted", { status: 499, cause: error });
     if (error?.name === "TimeoutError") {
-      throw new WorkBuddyError(`WorkBuddy 模型配置接口超时（${timeoutMs}ms）`, "discovery_failed", { status: 504, type: "upstream_timeout", cause: error });
+      throw new WorkBuddyError(`${DISPLAY_NAME} 模型配置接口超时（${timeoutMs}ms）`, "discovery_failed", { status: 504, type: "upstream_timeout", cause: error });
     }
-    throw new WorkBuddyError("无法连接 WorkBuddy 模型配置接口", "discovery_failed", { status: 503, type: "upstream_unavailable", cause: error });
+    throw new WorkBuddyError(`无法连接 ${DISPLAY_NAME} 模型配置接口`, "discovery_failed", { status: 503, type: "upstream_unavailable", cause: error });
   }
   if (!response.ok) {
-    throw new WorkBuddyError(`WorkBuddy 模型配置接口返回 ${response.status}`, "discovery_failed", { status: 503, type: "upstream_unavailable", upstreamCode: String(response.status) });
+    throw new WorkBuddyError(`${DISPLAY_NAME} 模型配置接口返回 ${response.status}`, "discovery_failed", { status: 503, type: "upstream_unavailable", upstreamCode: String(response.status) });
   }
-  const body = await response.json().catch(() => null);
+  const body = await readBoundedJson(response, MAX_CATALOG_BYTES, "上游模型目录");
   if (body?.code !== 0) {
-    throw new WorkBuddyError(`WorkBuddy 模型配置接口错误：${body?.msg ?? body?.code ?? "响应无法解析"}`, "discovery_failed", { status: 503, type: "upstream_unavailable" });
+    throw new WorkBuddyError(`${DISPLAY_NAME} 模型配置接口错误：${body?.msg ?? body?.code ?? "响应无法解析"}`, "discovery_failed", { status: 503, type: "upstream_unavailable" });
   }
   const models = modelsFromConfig(body.data);
   if (models.length === 0) {
     throw new WorkBuddyError(
-      "WorkBuddy 没有返回 CLI 可用模型：凭据无效，或该 Key/账号未开通 CLI 模型权限",
+      "上游没有返回 CLI 可用模型：凭据无效，或该 Key/账号未开通 CLI 模型权限",
       "discovery_failed",
       { status: 503, type: "upstream_unavailable" },
     );

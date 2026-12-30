@@ -963,6 +963,7 @@ class SubagentExecutor:
         input_gate: Any | None = None,
         agent_mcp_authority: Any | None = None,
         principal_resolver: Callable[[], Awaitable[Principal]] | None = None,
+        approval_runtime: Any | None = None,
     ):
         """Initialize the executor.
 
@@ -1047,6 +1048,7 @@ class SubagentExecutor:
         self.input_gate = input_gate
         self.agent_mcp_authority = agent_mcp_authority
         self.thread_id = thread_id
+        self.approval_runtime = approval_runtime
         self.thread_incarnation = thread_incarnation
         # Generate trace_id if not provided (for top-level calls)
         self.trace_id = trace_id or str(uuid.uuid4())[:8]
@@ -1938,6 +1940,8 @@ class SubagentExecutor:
             # audit). user_id reuses the resolved tracing id; on every
             # authenticated/IM path this equals the parent context value.
             context["user_id"] = self.user_id
+            if self.approval_runtime is not None:
+                context["__tool_approval_runtime"] = self.approval_runtime
             if self.agent_mcp_authority is not None:
                 from deerflow.runtime.context_keys import AGENT_AUTH_CONTEXT_KEY
 

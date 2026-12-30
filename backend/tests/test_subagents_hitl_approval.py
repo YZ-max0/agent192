@@ -141,3 +141,12 @@ async def test_native_subagent_default_keeps_tool_execution_enabled(executor_mod
 
     assert executions == ["record"]
     assert any(isinstance(message, ToolMessage) and message.content == "executed" for message in result["messages"])
+
+
+def test_executor_accepts_parent_approval_channel(executor_module):
+    channel = object()
+    executor = executor_module.SubagentExecutor(
+        config=executor_module.SubagentConfig(name="worker", description="test", skills=[]),
+        tools=[], parent_model="test-model", approval_runtime=channel,
+    )
+    assert executor.approval_runtime is channel
